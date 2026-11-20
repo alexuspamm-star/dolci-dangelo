@@ -58,6 +58,10 @@ export function ProductModal({ product, onClose }: { product: Product | null; on
           </svg>
         </button>
 
+        <div className="modal__art">
+          <img src={product.image} alt={product.name} />
+        </div>
+
         <h2 id="product-title" className="modal__title">
           {product.name}
         </h2>

@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+*.log
+
+# file di lavoro di Freebuff, non fanno parte del progetto
+.freebuff/
+.cloud-attachments/

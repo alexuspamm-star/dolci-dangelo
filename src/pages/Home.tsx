@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useShop } from '../store/ShopContext';
 import { hoursSummary, longDate } from '../utils';
@@ -13,6 +14,71 @@ const Arrow = () => (
       strokeLinecap="round"
       strokeLinejoin="round"
     />
+  </svg>
+);
+
+type Zone = 'banco' | 'frigo';
+type ZoneSize = 'desktop' | 'tablet' | 'mobile';
+type Vertex = [number, number];
+
+/**
+ * Unica fonte delle zone: vertici in percentuale sulla foto, per ogni formato
+ * (il ritaglio dell'immagine cambia con la larghezza). Da questi nascono sia il
+ * clip-path dell'area cliccabile sia il bordo disegnato nell'SVG.
+ */
+const ZONE_SHAPES: Record<Zone, Record<ZoneSize, Vertex[]>> = {
+  banco: {
+    desktop: [[0, 63.4], [68.1, 63.9], [68.1, 88.2], [0, 99]],
+    tablet: [[0, 63.4], [72.8, 63.9], [72.8, 88.2], [0, 99]],
+    mobile: [[0, 63.4], [64.4, 63.9], [64.4, 88.2], [0, 99]],
+  },
+  frigo: {
+    desktop: [[72.8, 27.6], [100, 19.6], [100, 100], [72.8, 100]],
+    tablet: [[76.9, 27.6], [100, 19.6], [100, 100], [76.9, 100]],
+    mobile: [[69.7, 27.6], [100, 19.6], [100, 100], [69.7, 100]],
+  },
+};
+
+const toPoints = (shape: Vertex[]) => shape.map(([x, y]) => `${x},${y}`).join(' ');
+
+const toClipPath = (shape: Vertex[]) =>
+  `polygon(${shape.map(([x, y]) => `${x}% ${y}%`).join(', ')})`;
+
+/** Le stesse soglie delle media query in cui cambia il ritaglio della foto. */
+const SIZE_QUERIES: Array<[ZoneSize, string]> = [
+  ['mobile', '(max-width: 760px)'],
+  ['tablet', '(max-width: 1080px)'],
+];
+
+const readZoneSize = (): ZoneSize =>
+  SIZE_QUERIES.find(([, query]) => window.matchMedia(query).matches)?.[0] ?? 'desktop';
+
+function useZoneSize() {
+  const [size, setSize] = useState(readZoneSize);
+
+  useEffect(() => {
+    const update = () => setSize(readZoneSize());
+    const lists = SIZE_QUERIES.map(([, query]) => window.matchMedia(query));
+    lists.forEach((list) => list.addEventListener('change', update));
+    window.addEventListener('resize', update);
+    update();
+    return () => {
+      lists.forEach((list) => list.removeEventListener('change', update));
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
+  return size;
+}
+
+const ZoneFrame = ({ zone, size }: { zone: Zone; size: ZoneSize }) => (
+  <svg
+    className="photo-zone__frame"
+    viewBox="0 0 100 100"
+    preserveAspectRatio="none"
+    aria-hidden="true"
+  >
+    <polygon className="photo-zone__shape" points={toPoints(ZONE_SHAPES[zone][size])} />
   </svg>
 );
 
@@ -33,6 +99,7 @@ export function Home() {
   const { state } = useShop();
   const days = hoursSummary(state.hours);
   const today = days.find((day) => day.day === new Date().getDay());
+  const zoneSize = useZoneSize();
 
   return (
     <div className="page-pattern">
@@ -62,48 +129,22 @@ export function Home() {
 
         <div className="home-hero__media">
           <img src="/images/vetrina.webp" alt="Il banco e la vetrina fredda di Dolci D'Angelo" />
-          <Link to="/bancone" className="photo-zone photo-zone--banco" aria-label="Vai al banco">
-            <svg
-              className="photo-zone__frame"
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <polygon
-                className="photo-zone__shape photo-zone__shape--desktop"
-                points="0,63.4 68.1,63.9 68.1,88.2 0,99"
-              />
-              <polygon
-                className="photo-zone__shape photo-zone__shape--tablet"
-                points="0,63.4 72.8,63.9 72.8,88.2 0,99"
-              />
-              <polygon
-                className="photo-zone__shape photo-zone__shape--mobile"
-                points="0,63.4 64.4,63.9 64.4,88.2 0,99"
-              />
-            </svg>
+          <Link
+            to="/bancone"
+            className="photo-zone photo-zone--banco"
+            aria-label="Vai al banco"
+            style={{ clipPath: toClipPath(ZONE_SHAPES.banco[zoneSize]) }}
+          >
+            <ZoneFrame zone="banco" size={zoneSize} />
             <span className="hotspot">Il banco</span>
           </Link>
-          <Link to="/freezer" className="photo-zone photo-zone--frigo" aria-label="Vai al frigo">
-            <svg
-              className="photo-zone__frame"
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <polygon
-                className="photo-zone__shape photo-zone__shape--desktop"
-                points="72.6,27.6 100,27.5 100,92.5 72.4,92.5"
-              />
-              <polygon
-                className="photo-zone__shape photo-zone__shape--tablet"
-                points="76.7,27.6 100,27.5 100,92.5 76.5,92.5"
-              />
-              <polygon
-                className="photo-zone__shape photo-zone__shape--mobile"
-                points="69.5,27.6 100,27.5 100,92.5 69.3,92.5"
-              />
-            </svg>
+          <Link
+            to="/freezer"
+            className="photo-zone photo-zone--frigo"
+            aria-label="Vai al frigo"
+            style={{ clipPath: toClipPath(ZONE_SHAPES.frigo[zoneSize]) }}
+          >
+            <ZoneFrame zone="frigo" size={zoneSize} />
             <span className="hotspot">Il frigo</span>
           </Link>
         </div>
