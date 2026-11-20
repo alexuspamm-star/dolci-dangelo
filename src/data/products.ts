@@ -1,0 +1,141 @@
+import type { Product } from '../types';
+
+export const seedProducts: Product[] = [
+  // ---------------------------------------------------------------- BANCO
+  {
+    id: 'cornetti-burro',
+    name: 'Cornetti al burro',
+    location: 'bancone',
+    price: 1.5,
+    unit: 'cad.',
+    tag: 'Appena sfornati',
+    description:
+      'Sfoglia a più giri, lievitata lentamente tutta la notte e sfornata a più riprese durante la mattina. Croccante fuori, morbida dentro.',
+    ingredients: ['Farina tipo 0', 'Burro', 'Latte fresco', 'Uova', 'Zucchero', 'Lievito madre'],
+    image: '/images/products/cornetti-burro.jpg',
+  },
+  {
+    id: 'cannoli-siciliani',
+    name: 'Cannoli siciliani',
+    location: 'bancone',
+    price: 2.5,
+    unit: 'cad.',
+    description:
+      'Scorza croccante riempita al momento con ricotta di pecora setacciata, zucchero e granella di pistacchio.',
+    ingredients: ['Farina', 'Ricotta di pecora', 'Zucchero', 'Pistacchio', 'Scorza d\u2019arancia candita'],
+    image: '/images/products/cannoli-siciliani.jpg',
+  },
+  {
+    id: 'bocconotti-abruzzesi',
+    name: 'Bocconotti abruzzesi',
+    location: 'bancone',
+    price: 2,
+    unit: 'cad.',
+    description:
+      'Piccoli gusci di frolla con un cuore di crema e cioccolato fondente, spolverati di zucchero a velo. Il dolce della tradizione abruzzese.',
+    ingredients: ['Farina', 'Burro', 'Uova', 'Crema pasticcera', 'Cioccolato fondente', 'Zucchero a velo'],
+    image: '/images/products/bocconotti-abruzzesi.jpg',
+  },
+  {
+    id: 'sfogliatelle-ricce',
+    name: 'Sfogliatelle ricce',
+    location: 'bancone',
+    price: 2.5,
+    unit: 'cad.',
+    description:
+      'Sfoglia a conchiglia sfogliata a mano, ripiena di ricotta, semolino e canditi. Va mangiata ancora tiepida.',
+    ingredients: ['Pasta sfoglia riccia', 'Ricotta', 'Semolino', 'Canditi', 'Zucchero'],
+    image: '/images/products/sfogliatelle-ricce.jpg',
+  },
+  {
+    id: 'maritozzi-panna',
+    name: 'Maritozzi con la panna',
+    location: 'bancone',
+    price: 2.5,
+    unit: 'cad.',
+    description:
+      'Brioche romana morbida e appena zuccherata, aperta e farcita con abbondante panna montata fresca.',
+    ingredients: ['Farina', 'Burro', 'Uova', 'Latte', 'Zucchero', 'Panna fresca'],
+    image: '/images/products/maritozzi-panna.jpg',
+  },
+  {
+    id: 'bigne-glassati',
+    name: 'Bignè glassati',
+    location: 'bancone',
+    price: 1.2,
+    unit: 'cad.',
+    description:
+      'Pasta choux leggera con crema pasticcera e glassa colorata: i pasticcini che piacciono ai bambini.',
+    ingredients: ['Pasta choux', 'Crema pasticcera', 'Glassa', 'Burro', 'Uova'],
+    image: '/images/products/bigne-glassati.jpg',
+  },
+
+  // ----------------------------------------------------------------- FRIGO
+  {
+    id: 'torta-chantilly',
+    name: 'Torta Chantilly ai frutti di bosco',
+    location: 'freezer',
+    price: 28,
+    unit: 'intera',
+    tag: 'Da ordinare',
+    description:
+      'Pan di Spagna soffice, crema chantilly e frutti di bosco freschi. Da tenere in frigo e servire fredda, con almeno un giorno di preavviso.',
+    ingredients: ['Pan di Spagna', 'Panna montata', 'Crema chantilly', 'Frutti di bosco', 'Zucchero'],
+    image: '/images/products/torta-chantilly.webp',
+  },
+  {
+    id: 'torta-sacher',
+    name: 'Torta Sacher',
+    location: 'freezer',
+    price: 26,
+    unit: 'intera',
+    description:
+      'Cioccolato fondente, confettura di albicocche e glassa lucida: la torta che non delude mai, per compleanni e occasioni.',
+    ingredients: ['Cioccolato fondente', 'Burro', 'Uova', 'Zucchero', 'Farina', 'Confettura di albicocche'],
+    image: '/images/products/torta-sacher.webp',
+  },
+  {
+    id: 'tiramisu-teglia',
+    name: 'Tiramisù',
+    location: 'freezer',
+    price: 22,
+    unit: 'teglia',
+    description:
+      'La teglia classica da otto porzioni: savoiardi inzuppati nell\u2019espresso, crema al mascarpone e cacao amaro.',
+    ingredients: ['Savoiardi', 'Mascarpone', 'Caffè espresso', 'Uova', 'Zucchero', 'Cacao amaro'],
+    image: '/images/products/tiramisu-teglia.webp',
+  },
+  {
+    id: 'cheesecake-frutti-rossi',
+    name: 'Cheesecake ai frutti rossi',
+    location: 'freezer',
+    price: 24,
+    unit: 'intera',
+    description:
+      'Base croccante di biscotti, crema al formaggio fresco e coulis di frutti rossi. Si conserva in frigo e si serve fredda.',
+    ingredients: ['Biscotti', 'Formaggio fresco', 'Panna', 'Frutti rossi', 'Zucchero'],
+    image: '/images/products/cheesecake-frutti-rossi.webp',
+  },
+  {
+    id: 'semifreddo-confetti',
+    name: 'Semifreddo ai confetti di Sulmona',
+    location: 'freezer',
+    price: 24,
+    unit: 'intero',
+    description:
+      'Semifreddo alla panna con confetti di Sulmona e canditi: il dolce della tradizione locale, servito freddo.',
+    ingredients: ['Panna', 'Confetti di Sulmona', 'Mandorle', 'Canditi', 'Zucchero'],
+    image: '/images/products/semifreddo-confetti.webp',
+  },
+  {
+    id: 'mousse-monoporzione',
+    name: 'Mousse monoporzione',
+    location: 'freezer',
+    price: 3.5,
+    unit: 'cad.',
+    description:
+      'Mousse ai frutti rossi in monoporzione, con base croccante e frutta fresca. Il dolce al cucchiaio da prendere all\u2019ultimo momento.',
+    ingredients: ['Panna', 'Frutti rossi', 'Mascarpone', 'Biscotto', 'Zucchero'],
+    image: '/images/products/mousse-monoporzione.webp',
+  },
+];
