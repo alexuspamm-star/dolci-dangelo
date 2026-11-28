@@ -1,5 +1,8 @@
 node_modules/
 .DS_Store
+
+# output di build, si rigenera con npm run build
+dist/
 *.log
 
 # file di lavoro di Freebuff, non fanno parte del progetto
