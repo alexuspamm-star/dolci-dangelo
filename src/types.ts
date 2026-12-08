@@ -1,4 +1,10 @@
-export type Location = 'bancone' | 'freezer';
+export type Location = 'bancone' | 'freezer' | 'vetrina';
+
+/** Ritiro in pasticceria o consegna a domicilio. */
+export type Fulfillment = 'pickup' | 'delivery';
+
+/** Pagamento in pasticceria/alla consegna oppure online con Stripe. */
+export type PaymentMethod = 'store' | 'online';
 
 export interface Product {
   id: string;
@@ -32,7 +38,14 @@ export interface Reservation {
   date: string;
   time: string;
   items: ReservationItem[];
+  fulfillment: Fulfillment;
+  address: string;
+  notes: string;
+  deliveryFee: number;
   total: number;
+  payment: PaymentMethod;
+  paid: boolean;
+  paymentRef?: string;
   createdAt: string;
   collected: boolean;
 }
@@ -79,6 +92,10 @@ export interface Account {
 
 export interface ShopState {
   products: Product[];
+  /** Come ricevere l'ordine: scelta fatta nel carrello. */
+  fulfillment: Fulfillment;
+  /** I panettoni della vetrina sono già stati uniti al catalogo salvato. */
+  panettoniSeeded: boolean;
   cart: CartLine[];
   reservations: Reservation[];
   hours: WeekHours;

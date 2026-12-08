@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { HashRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ShopProvider } from './store/ShopContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -10,6 +10,7 @@ import { Checkout } from './pages/Checkout';
 import { Success } from './pages/Success';
 import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
+import { NicheShowcase } from './components/NicheShowcase';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -34,28 +35,30 @@ function NotFound() {
 
 function Shell() {
   const { pathname } = useLocation();
-  const isDashboard = pathname.startsWith('/dashboard');
+  const isBare = pathname.startsWith('/dashboard');
   const section = pathname.split('/')[1] || 'home';
 
   return (
     <div className="app">
-      {!isDashboard && <Navbar />}
+      {!isBare && <Navbar />}
       <main
         key={section}
-        className={isDashboard ? 'app__main app__main--bare page-enter' : 'app__main page-enter'}
+        className={isBare ? 'app__main app__main--bare page-enter' : 'app__main page-enter'}
       >
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<NicheShowcase />} />
           <Route path="/bancone" element={<Counter />} />
           <Route path="/freezer" element={<Freezer />} />
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/prenotazione/:id" element={<Success />} />
           <Route path="/login" element={<Login />} />
           <Route path="/dashboard/*" element={<Dashboard />} />
+          <Route path="/pasticceria" element={<Home />} />
+          <Route path="/vetrina" element={<Navigate to="/" replace />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
-      {!isDashboard && <Footer />}
+      {!isBare && <Footer />}
     </div>
   );
 }

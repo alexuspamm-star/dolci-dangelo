@@ -12,16 +12,15 @@ export function Footer() {
         <div className="footer__brand">
           <img src="/images/logo-wordmark.png" alt="Dolci D'Angelo" className="footer__logo" />
           <p>
-            Pasticceria artigianale a Sulmona. Paste del banco e torte del frigo, da prenotare online
-            e ritirare in negozio.
+            Pasticceria artigianale a Sulmona. Panettoni e dolci del laboratorio, da prenotare online e
+            ritirare in negozio.
           </p>
         </div>
 
         <div className="footer__col">
           <h3>Naviga</h3>
-          <Link to="/">Home</Link>
-          <Link to="/bancone">Il banco</Link>
-          <Link to="/freezer">Il frigo</Link>
+          <Link to="/">La vetrina di Natale</Link>
+          <Link to="/pasticceria">La pasticceria</Link>
           <Link to="/checkout">Il tuo carrello</Link>
         </div>
 
@@ -57,7 +56,7 @@ export function Footer() {
 
       <div className="footer__bottom">
         <span>© {new Date().getFullYear()} Dolci D'Angelo · Sulmona (AQ)</span>
-        <span>Prenotazioni online · ritiro in pasticceria</span>
+        <span>Prenotazioni online · ritiro o consegna a domicilio</span>
       </div>
     </footer>
   );

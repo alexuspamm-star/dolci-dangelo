@@ -214,6 +214,20 @@ function BookingCard({ reservation }: { reservation: Reservation }) {
           <strong>{reservation.name}</strong>
           <a href={`tel:${reservation.phone.replace(/\s/g, '')}`}>{reservation.phone}</a>
         </div>
+        <p
+          className={`booking__mode ${
+            reservation.fulfillment === 'delivery' ? 'is-delivery' : ''
+          }`}
+        >
+          {reservation.fulfillment === 'delivery' ? 'Consegna' : 'Ritiro'} ·{' '}
+          {reservation.paid ? 'pagato online' : 'da incassare'}
+        </p>
+        {reservation.fulfillment === 'delivery' && reservation.address && (
+          <p className="booking__address">
+            {reservation.address}
+            {reservation.notes ? ` · ${reservation.notes}` : ''}
+          </p>
+        )}
         <ul className="booking__items">
           {reservation.items.map((item) => (
             <li key={item.productId}>
@@ -891,11 +905,10 @@ function ProductsAdmin() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  const vetrina = products.filter((product) => product.location === 'vetrina');
+  const catalogo = products.filter((product) => product.location !== 'vetrina');
   const bancone = products.filter((product) => product.location === 'bancone').length;
-  const freezer = products.length - bancone;
-  const average = products.length
-    ? products.reduce((sum, product) => sum + product.price, 0) / products.length
-    : 0;
+  const freezer = products.filter((product) => product.location === 'freezer').length;
 
   const patch = (value: Partial<typeof EMPTY_DRAFT>) => {
     setDraft((prev) => ({ ...prev, ...value }));
@@ -912,8 +925,9 @@ function ProductsAdmin() {
     setError('');
   };
 
-  const startNew = () => {
+  const startNew = (location: Location = 'bancone') => {
     resetForm();
+    setDraft({ ...EMPTY_DRAFT, location });
     setNotice('');
     setFormOpen(true);
   };
@@ -1042,7 +1056,7 @@ function ProductsAdmin() {
       <SectionHead
         kicker="Vetrina"
         title="I dolci del negozio"
-        text="Gestisci quello che i clienti trovano al banco e nel frigo: prezzi, ingredienti, descrizioni e foto."
+        text="Banco, frigo e vetrina di Natale: prezzi, ingredienti, descrizioni e foto, tutto dallo stesso posto."
       />
 
       <div className="stats">
@@ -1057,15 +1071,67 @@ function ProductsAdmin() {
           <em>torte e monoporzioni</em>
         </div>
         <div className="stat">
-          <span>Prezzo medio</span>
-          <strong>{average ? money(average) : '—'}</strong>
-          <em>sul catalogo</em>
+          <span>In vetrina</span>
+          <strong>{vetrina.length}</strong>
+          <em>panettoni di Natale</em>
         </div>
       </div>
 
+      <section className="dash-section">
+        <div className="dash-section__head">
+          <h2 className="dash-section__title">Panettoni di Natale</h2>
+          <button
+            type="button"
+            className="btn btn--ghost btn--ghost-dark btn--sm"
+            onClick={() => startNew('vetrina')}
+          >
+            + Nuovo panettone
+          </button>
+        </div>
+
+        {vetrina.length === 0 ? (
+          <EmptyState
+            icon="🎄"
+            title="Nessun panettone in vetrina"
+            text="Aggiungi un panettone scegliendo “Vetrina di Natale”: comparirà nella vetrina interattiva del sito e nel carrello."
+          />
+        ) : (
+          <div className="pa-list">
+            {vetrina.map((product) => (
+              <article className="pa-row" key={product.id}>
+                <span className="pa-row__art">
+                  <img src={product.image} alt="" />
+                </span>
+                <div className="pa-row__main">
+                  <strong>{product.name}</strong>
+                  <span>
+                    {product.tag ?? 'Vetrina di Natale'} · {product.ingredients.length} ingredienti
+                  </span>
+                </div>
+                <span className="pa-row__price">
+                  {money(product.price)} <em>{product.unit}</em>
+                </span>
+                <div className="pa-row__actions">
+                  <button type="button" className="mini-btn" onClick={() => startEdit(product)}>
+                    Modifica
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-btn mini-btn--danger"
+                    onClick={() => remove(product)}
+                  >
+                    Elimina
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
       <div className="pa-toolbar">
         <h2 className="dash-section__title">Catalogo</h2>
-        <button type="button" className="btn btn--primary btn--sm" onClick={startNew}>
+        <button type="button" className="btn btn--primary btn--sm" onClick={() => startNew()}>
           + Nuovo dolce
         </button>
       </div>
@@ -1148,6 +1214,7 @@ function ProductsAdmin() {
               >
                 <option value="bancone">Bancone</option>
                 <option value="freezer">Frigo</option>
+                <option value="vetrina">Vetrina di Natale</option>
               </select>
             </label>
           </div>
@@ -1260,7 +1327,7 @@ function ProductsAdmin() {
         </form>
       )}
 
-      {products.length === 0 ? (
+      {catalogo.length === 0 ? (
         <EmptyState
           icon="🍰"
           title="Il catalogo è vuoto"
@@ -1268,7 +1335,7 @@ function ProductsAdmin() {
         />
       ) : (
         <div className="pa-list">
-          {products.map((product) => (
+          {catalogo.map((product) => (
             <article className="pa-row" key={product.id}>
               <span className="pa-row__art">
                 <img src={product.image} alt="" />

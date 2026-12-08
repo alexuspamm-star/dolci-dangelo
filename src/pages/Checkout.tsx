@@ -1,6 +1,14 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useShop, useCartLines } from '../store/ShopContext';
+import { DELIVERY, deliveryFeeFor, panettoniIn } from '../data/delivery';
+import {
+  PAYMENT_CANCEL_PARAM,
+  PAYMENT_RETURN_PARAM,
+  clearPendingOrder,
+  readPendingOrder,
+  startOnlinePayment,
+} from '../payments';
 import {
   addDays,
   closureFor,
@@ -14,15 +22,22 @@ import {
 } from '../utils';
 
 export function Checkout() {
-  const { state, createReservation } = useShop();
+  const { state, createReservation, fulfillment } = useShop();
   const lines = useCartLines();
   const navigate = useNavigate();
+  const [search] = useSearchParams();
 
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [paying, setPaying] = useState(false);
+
+  const delivery = fulfillment === 'delivery';
 
   const days = useMemo(
     () =>
@@ -48,12 +63,91 @@ export function Checkout() {
   );
 
   const total = lines.reduce((sum, line) => sum + line.product.price * line.qty, 0);
+  const panettoni = panettoniIn(lines);
+  const fee = deliveryFeeFor(lines, fulfillment);
+  const grandTotal = total + fee;
+
   const canBook =
     lines.length > 0 &&
     Boolean(date) &&
     Boolean(time) &&
     name.trim().length > 1 &&
-    phone.replace(/\D/g, '').length >= 6;
+    phone.replace(/\D/g, '').length >= 6 &&
+    (!delivery || address.trim().length > 4);
+
+  // Ritorno da Stripe: l'ordine in sospeso chiude la prenotazione.
+  const returning = search.get(PAYMENT_RETURN_PARAM) === '1';
+  const cancelled = search.get(PAYMENT_CANCEL_PARAM) === '1';
+  const handled = useRef(false);
+
+  useEffect(() => {
+    if (handled.current) return;
+    const pending = readPendingOrder();
+    if (!pending) return;
+    handled.current = true;
+
+    if (returning) {
+      const reservation = createReservation({
+        ...pending,
+        payment: 'online',
+        paid: true,
+        paymentRef: search.get('sessione') ?? undefined,
+      });
+      clearPendingOrder();
+      if (reservation) {
+        navigate(`/prenotazione/${reservation.id}`, { replace: true });
+        return;
+      }
+      setError(
+        'Il pagamento è andato a buon fine ma il carrello è vuoto: scrivici o passa in pasticceria con il codice di pagamento.',
+      );
+      return;
+    }
+
+    if (cancelled) {
+      clearPendingOrder();
+      setNotice('Pagamento annullato: il carrello è ancora qui. Puoi riprovare quando vuoi.');
+    }
+  }, [cancelled, createReservation, delivery, navigate, returning, search]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!date || !time) {
+      setError(`Scegli il giorno e l'orario di ${delivery ? 'consegna' : 'ritiro'}.`);
+      return;
+    }
+    if (!canBook) {
+      setError(
+        delivery
+          ? 'Inserisci nome, telefono e indirizzo di consegna.'
+          : 'Inserisci nome e un numero di telefono valido.',
+      );
+      return;
+    }
+
+    setPaying(true);
+    setError('');
+    const result = await startOnlinePayment({
+      lines: lines.map(({ product, qty }) => ({
+        name: product.name,
+        qty,
+        price: product.price,
+      })),
+      fulfillment,
+      panettoni,
+      deliveryFee: fee,
+      customer: { name, phone, date, time, address },
+      order: { name, phone, date, time, fulfillment, address, notes, payment: 'online' },
+    });
+    if (!result.ok) {
+      setPaying(false);
+      setError(
+        result.error === 'not-configured'
+          ? 'Il pagamento online non è ancora attivo. Riprova più tardi o scrivici.'
+          : 'Non riesco ad aprire il pagamento con carta. Riprova tra poco.',
+      );
+    }
+  };
 
   if (lines.length === 0) {
     return (
@@ -64,37 +158,22 @@ export function Checkout() {
           </span>
           <p className="kicker">Checkout</p>
           <h1>Il carrello è vuoto</h1>
-          <p>Aggiungi qualche dolce dal bancone o dal freezer per poter prenotare il ritiro.</p>
+          <p>
+            Aggiungi qualche dolce dal catalogo per poter prenotare il ritiro o la consegna a
+            domicilio.
+          </p>
           <div className="empty-card__actions">
-            <Link className="btn btn--primary" to="/bancone">
-              Sfoglia il bancone
+            <Link className="btn btn--primary" to="/">
+              Sfoglia la vetrina
             </Link>
-            <Link className="btn btn--ghost btn--ghost-dark" to="/freezer">
-              Apri il freezer
+            <Link className="btn btn--ghost btn--ghost-dark" to="/bancone">
+              Apri il bancone
             </Link>
           </div>
         </div>
       </section>
     );
   }
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!date || !time) {
-      setError('Scegli il giorno e l\u2019orario di ritiro.');
-      return;
-    }
-    if (!canBook) {
-      setError('Inserisci nome e un numero di telefono valido.');
-      return;
-    }
-    const reservation = createReservation({ name, phone, date, time });
-    if (!reservation) {
-      setError('Non è stato possibile completare la prenotazione. Riprova.');
-      return;
-    }
-    navigate(`/prenotazione/${reservation.id}`);
-  };
 
   return (
     <section className="checkout">
@@ -103,10 +182,11 @@ export function Checkout() {
           ← Torna alla home
         </Link>
         <p className="kicker">Ultimo passo</p>
-        <h1 className="checkout__title">Prenota il ritiro</h1>
+        <h1 className="checkout__title">{delivery ? 'Prenota la consegna' : 'Prenota il ritiro'}</h1>
         <p className="checkout__lede">
-          Scegli il giorno e l'orario in cui passare in pasticceria. Ti aspettiamo con l'ordine
-          pronto: il pagamento si fa in negozio.
+          {delivery
+            ? `Scegli giorno e orario della consegna a ${DELIVERY.zone}. Il pagamento è con carta, qui online.`
+            : "Scegli il giorno e l'orario in cui passare in pasticceria. Il pagamento è con carta, qui online."}
         </p>
       </header>
 
@@ -116,7 +196,7 @@ export function Checkout() {
             <header className="panel__head">
               <span className="panel__step">01</span>
               <div>
-                <h2>Giorno di ritiro</h2>
+                <h2>{delivery ? 'Giorno di consegna' : 'Giorno di ritiro'}</h2>
                 <p>Le domeniche e i giorni di chiusura non sono prenotabili.</p>
               </div>
             </header>
@@ -150,7 +230,7 @@ export function Checkout() {
             <header className="panel__head">
               <span className="panel__step">02</span>
               <div>
-                <h2>Orario di ritiro</h2>
+                <h2>{delivery ? 'Orario di consegna' : 'Orario di ritiro'}</h2>
                 <p>
                   {date
                     ? `Disponibilità per ${longDate(date)}`
@@ -190,7 +270,11 @@ export function Checkout() {
               <span className="panel__step">03</span>
               <div>
                 <h2>I tuoi dati</h2>
-                <p>Servono in pasticceria per riconoscere il tuo ordine.</p>
+                <p>
+                  {delivery
+                    ? 'Servono al corriere per consegnare e avvisarti se non trova nessuno.'
+                    : 'Servono in pasticceria per riconoscere il tuo ordine.'}
+                </p>
               </div>
             </header>
             <div className="field-row">
@@ -223,6 +307,34 @@ export function Checkout() {
                 />
               </label>
             </div>
+
+            {delivery && (
+              <div className="field-row field-row--stack">
+                <label className="field">
+                  <span>Indirizzo di consegna</span>
+                  <input
+                    type="text"
+                    value={address}
+                    onChange={(event) => {
+                      setAddress(event.target.value);
+                      setError('');
+                    }}
+                    placeholder="Es. Via Roma 12, 67039 Sulmona"
+                    autoComplete="street-address"
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span>Citofono, piano o note</span>
+                  <input
+                    type="text"
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    placeholder="Es. Citofono Rossi, secondo piano"
+                  />
+                </label>
+              </div>
+            )}
           </section>
         </div>
 
@@ -241,16 +353,61 @@ export function Checkout() {
             ))}
           </ul>
 
+          <div className="summary__rows">
+            <div>
+              <span>{delivery ? 'Prodotti' : 'Subtotale'}</span>
+              <span>{money(total)}</span>
+            </div>
+            {delivery && (
+              <div>
+                <span>Consegna</span>
+                <span>{fee === 0 ? 'Gratis' : money(fee)}</span>
+              </div>
+            )}
+          </div>
+
           <div className="summary__total">
             <span>Totale</span>
-            <strong>{money(total)}</strong>
+            <strong>{money(grandTotal)}</strong>
           </div>
 
           <div className="summary__pickup">
-            <span className="summary__pickup-label">Ritiro</span>
+            <span className="summary__pickup-label">{delivery ? 'Consegna' : 'Ritiro'}</span>
             <strong>{date ? longDate(date) : 'Giorno da scegliere'}</strong>
             <span>{time ? `Ore ${time}` : 'Orario da scegliere'}</span>
+            {delivery && address.trim() && <span>a {address.trim()}</span>}
           </div>
+
+          <div className="pay">
+            <p className="pay__title">Come paghi</p>
+            <div className="pay__card">
+              <span className="pay__icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <rect
+                    x="3"
+                    y="6"
+                    width="18"
+                    height="12"
+                    rx="2.5"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                  />
+                  <path d="M3 10.5h18" stroke="currentColor" strokeWidth="1.5" />
+                  <path d="M6.5 15h3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+              </span>
+              <span className="pay__body">
+                <strong>Paga online con carta</strong>
+                <em>Carta, Apple Pay e Google Pay · Stripe</em>
+              </span>
+            </div>
+          </div>
+
+          {notice && (
+            <p className="form-success" role="status">
+              {notice}
+            </p>
+          )}
 
           {error && (
             <p className="form-error" role="alert">
@@ -258,11 +415,11 @@ export function Checkout() {
             </p>
           )}
 
-          <button type="submit" className="btn btn--primary btn--block" disabled={!canBook}>
-            Prenota
+          <button type="submit" className="btn btn--primary btn--block" disabled={!canBook || paying}>
+            {paying ? 'Apro il pagamento…' : 'Paga online e prenota'}
           </button>
           <p className="summary__note">
-            Pagamento in pasticceria al ritiro · Nessun costo di prenotazione
+            Pagamento sicuro con Stripe · nessun costo di prenotazione
           </p>
           <Link to="/" className="summary__back">
             Aggiungi altri dolci

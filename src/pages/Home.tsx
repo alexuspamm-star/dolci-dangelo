@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useShop } from '../store/ShopContext';
 import { hoursSummary, longDate } from '../utils';
@@ -14,71 +13,6 @@ const Arrow = () => (
       strokeLinecap="round"
       strokeLinejoin="round"
     />
-  </svg>
-);
-
-type Zone = 'banco' | 'frigo';
-type ZoneSize = 'desktop' | 'tablet' | 'mobile';
-type Vertex = [number, number];
-
-/**
- * Unica fonte delle zone: vertici in percentuale sulla foto, per ogni formato
- * (il ritaglio dell'immagine cambia con la larghezza). Da questi nascono sia il
- * clip-path dell'area cliccabile sia il bordo disegnato nell'SVG.
- */
-const ZONE_SHAPES: Record<Zone, Record<ZoneSize, Vertex[]>> = {
-  banco: {
-    desktop: [[0, 63.4], [68.1, 63.9], [68.1, 88.2], [0, 99]],
-    tablet: [[0, 63.4], [72.8, 63.9], [72.8, 88.2], [0, 99]],
-    mobile: [[0, 63.4], [64.4, 63.9], [64.4, 88.2], [0, 99]],
-  },
-  frigo: {
-    desktop: [[72.8, 27.6], [100, 19.6], [100, 100], [72.8, 100]],
-    tablet: [[76.9, 27.6], [100, 19.6], [100, 100], [76.9, 100]],
-    mobile: [[69.7, 27.6], [100, 19.6], [100, 100], [69.7, 100]],
-  },
-};
-
-const toPoints = (shape: Vertex[]) => shape.map(([x, y]) => `${x},${y}`).join(' ');
-
-const toClipPath = (shape: Vertex[]) =>
-  `polygon(${shape.map(([x, y]) => `${x}% ${y}%`).join(', ')})`;
-
-/** Le stesse soglie delle media query in cui cambia il ritaglio della foto. */
-const SIZE_QUERIES: Array<[ZoneSize, string]> = [
-  ['mobile', '(max-width: 760px)'],
-  ['tablet', '(max-width: 1080px)'],
-];
-
-const readZoneSize = (): ZoneSize =>
-  SIZE_QUERIES.find(([, query]) => window.matchMedia(query).matches)?.[0] ?? 'desktop';
-
-function useZoneSize() {
-  const [size, setSize] = useState(readZoneSize);
-
-  useEffect(() => {
-    const update = () => setSize(readZoneSize());
-    const lists = SIZE_QUERIES.map(([, query]) => window.matchMedia(query));
-    lists.forEach((list) => list.addEventListener('change', update));
-    window.addEventListener('resize', update);
-    update();
-    return () => {
-      lists.forEach((list) => list.removeEventListener('change', update));
-      window.removeEventListener('resize', update);
-    };
-  }, []);
-
-  return size;
-}
-
-const ZoneFrame = ({ zone, size }: { zone: Zone; size: ZoneSize }) => (
-  <svg
-    className="photo-zone__frame"
-    viewBox="0 0 100 100"
-    preserveAspectRatio="none"
-    aria-hidden="true"
-  >
-    <polygon className="photo-zone__shape" points={toPoints(ZONE_SHAPES[zone][size])} />
   </svg>
 );
 
@@ -99,27 +33,23 @@ export function Home() {
   const { state } = useShop();
   const days = hoursSummary(state.hours);
   const today = days.find((day) => day.day === new Date().getDay());
-  const zoneSize = useZoneSize();
 
   return (
     <div className="page-pattern">
       <section className="home-hero">
         <div className="home-hero__copy">
           <h1>
-            Scegli dal banco,
+            La pasticceria
             <br />
-            ritira in pasticceria.
+            di Sulmona.
           </h1>
           <p>
-            Tocca il banco per le paste del mattino o il frigo per torte e dolci al cucchiaio.
-            Prenoti giorno e ora del ritiro, paghi in negozio.
+            Dal laboratorio al banco, ogni giorno: frolle, sfoglie e creme fatte a mano. Ordini i
+            dolci online e passi a ritirarli all'orario che scegli.
           </p>
           <div className="hero-actions">
-            <Link to="/bancone" className="btn btn--primary">
-              Il banco <Arrow />
-            </Link>
-            <Link to="/freezer" className="btn btn--outline">
-              Il frigo <Arrow />
+            <Link to="/" className="btn btn--primary">
+              La vetrina di Natale <Arrow />
             </Link>
           </div>
           <p className="home-hero__pickup">
@@ -128,25 +58,7 @@ export function Home() {
         </div>
 
         <div className="home-hero__media">
-          <img src="/images/vetrina.webp" alt="Il banco e la vetrina fredda di Dolci D'Angelo" />
-          <Link
-            to="/bancone"
-            className="photo-zone photo-zone--banco"
-            aria-label="Vai al banco"
-            style={{ clipPath: toClipPath(ZONE_SHAPES.banco[zoneSize]) }}
-          >
-            <ZoneFrame zone="banco" size={zoneSize} />
-            <span className="hotspot">Il banco</span>
-          </Link>
-          <Link
-            to="/freezer"
-            className="photo-zone photo-zone--frigo"
-            aria-label="Vai al frigo"
-            style={{ clipPath: toClipPath(ZONE_SHAPES.frigo[zoneSize]) }}
-          >
-            <ZoneFrame zone="frigo" size={zoneSize} />
-            <span className="hotspot">Il frigo</span>
-          </Link>
+          <img src="/images/vetrina.webp" alt="La vetrina di Dolci D'Angelo" />
         </div>
       </section>
 
@@ -245,8 +157,8 @@ export function Home() {
             <strong>@{state.contacts.instagram.replace('@', '')}</strong>
           </a>
           <p className="info__note">
-            Il pagamento avviene in pasticceria al ritiro. Le prenotazioni si possono fare fino a 30
-            minuti prima dell'orario scelto.
+            Si paga online con carta. Le prenotazioni si possono
+            fare fino a 30 minuti prima dell'orario scelto.
           </p>
         </div>
       </section>

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useShop } from '../store/ShopContext';
 import { Stars } from './Stars';
 import { longDate, todayISO } from '../utils';
+import type { WeekHours } from '../types';
 
 export function Reviews() {
   const { state, addReview } = useShop();
@@ -127,3 +128,12 @@ export function Reviews() {
     </section>
   );
 }
+export const defaultHours: WeekHours = {
+  '0': { closed: false, windows: [{ from: '08:00', to: '13:00' }] },
+  '1': { closed: false, windows: [{ from: '07:30', to: '13:00' }] },
+  '2': { closed: false, windows: [{ from: '07:30', to: '19:30' }] },
+  '3': { closed: false, windows: [{ from: '07:30', to: '19:30' }] },
+  '4': { closed: false, windows: [{ from: '07:30', to: '19:30' }] },
+  '5': { closed: false, windows: [{ from: '07:30', to: '19:30' }] },
+  '6': { closed: false, windows: [{ from: '07:30', to: '19:30' }] },
+};

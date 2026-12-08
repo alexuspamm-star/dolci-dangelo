@@ -14,29 +14,22 @@ import type {
   Closure,
   Contacts,
   DayHours,
+  Fulfillment,
+  PaymentMethod,
   Product,
   Reservation,
   Review,
   ShopState,
-  WeekHours,
 } from '../types';
 import { seedProducts } from '../data/products';
+import { deliveryFeeFor, panettoniIn } from '../data/delivery';
 import { todayISO } from '../utils';
+import { defaultHours } from '../components/Reviews';
 
-const STORAGE_KEY = 'dolci-dangelo:v3';
+const STORAGE_KEY = 'dolci-dangelo:v4';
 
 export const STORAGE_FULL_MESSAGE =
   'Lo spazio del browser è pieno: il dolce non è stato salvato. Elimina qualche dolce con le foto più pesanti e riprova.';
-
-const defaultHours: WeekHours = {
-  '0': { closed: true, windows: [{ from: '08:00', to: '13:00' }] },
-  '1': { closed: false, windows: [{ from: '07:30', to: '13:30' }, { from: '16:00', to: '20:00' }] },
-  '2': { closed: false, windows: [{ from: '07:30', to: '13:30' }, { from: '16:00', to: '20:00' }] },
-  '3': { closed: false, windows: [{ from: '07:30', to: '13:30' }, { from: '16:00', to: '20:00' }] },
-  '4': { closed: false, windows: [{ from: '07:30', to: '13:30' }, { from: '16:00', to: '20:00' }] },
-  '5': { closed: false, windows: [{ from: '07:30', to: '13:30' }, { from: '16:00', to: '20:00' }] },
-  '6': { closed: false, windows: [{ from: '07:30', to: '13:30' }, { from: '16:00', to: '20:00' }] },
-};
 
 const defaultAccount: Account = {
   displayName: 'Angelo',
@@ -71,6 +64,8 @@ const seedReviews: Review[] = [
 
 const initialState: ShopState = {
   products: seedProducts,
+  fulfillment: 'pickup',
+  panettoniSeeded: true,
   cart: [],
   reservations: [],
   hours: defaultHours,
@@ -92,11 +87,21 @@ const loadState = (): ShopState => {
     const parsed = JSON.parse(raw) as Partial<ShopState>;
     // An empty array is a real state (catalogue cleared on purpose): only a
     // missing list falls back to the seeds.
-    const products = Array.isArray(parsed.products) ? parsed.products : seedProducts;
+    const stored = Array.isArray(parsed.products) ? parsed.products : seedProducts;
+    // I panettoni di Natale arrivano dai seed: chi aveva già un catalogo
+    // salvato li riceve una volta sola, così restano eliminabili dalla dashboard.
+    const panettoni = parsed.panettoniSeeded
+      ? []
+      : seedProducts.filter(
+          (product) =>
+            product.location === 'vetrina' && !stored.some((item) => item.id === product.id),
+        );
     return {
       ...initialState,
       ...parsed,
-      products,
+      products: [...panettoni, ...stored],
+      panettoniSeeded: true,
+      fulfillment: parsed.fulfillment === 'delivery' ? 'delivery' : 'pickup',
       hours: { ...defaultHours, ...(parsed.hours ?? {}) },
       contacts: { ...initialState.contacts, ...(parsed.contacts ?? {}) },
       account: { ...defaultAccount, ...(parsed.account ?? {}) },
@@ -131,6 +136,12 @@ interface ShopContextValue {
   storageError: string;
   cartCount: number;
   cartTotal: number;
+  /** Pezzi della vetrina (i panettoni): contano per la consegna gratuita. */
+  panettoneCount: number;
+  deliveryFee: number;
+  orderTotal: number;
+  fulfillment: Fulfillment;
+  setFulfillment: (fulfillment: Fulfillment) => void;
   cartOpen: boolean;
   setCartOpen: (open: boolean) => void;
   productById: (id: string) => Product | undefined;
@@ -141,7 +152,18 @@ interface ShopContextValue {
   setQty: (productId: string, qty: number) => void;
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
-  createReservation: (input: { name: string; phone: string; date: string; time: string }) => Reservation | null;
+  createReservation: (input: {
+    name: string;
+    phone: string;
+    date: string;
+    time: string;
+    fulfillment: Fulfillment;
+    address?: string;
+    notes?: string;
+    payment: PaymentMethod;
+    paid?: boolean;
+    paymentRef?: string;
+  }) => Reservation | null;
   toggleCollected: (id: string) => void;
   deleteReservation: (id: string) => void;
   updateDay: (weekday: string, day: DayHours) => void;
@@ -258,15 +280,37 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const clearCart = useCallback(() => setState((prev) => ({ ...prev, cart: [] })), []);
 
-  const createReservation = useCallback(
-    (input: { name: string; phone: string; date: string; time: string }) => {
-      if (state.cart.length === 0) return null;
-      const items = state.cart.flatMap((line) => {
+  const cartLines = useMemo(
+    () =>
+      state.cart.flatMap((line: CartLine) => {
         const product = state.products.find((item) => item.id === line.productId);
-        return product
-          ? [{ productId: product.id, name: product.name, qty: line.qty, price: product.price }]
-          : [];
-      });
+        return product ? [{ product, qty: line.qty }] : [];
+      }),
+    [state.cart, state.products],
+  );
+
+  const createReservation = useCallback(
+    (input: {
+      name: string;
+      phone: string;
+      date: string;
+      time: string;
+      fulfillment: Fulfillment;
+      address?: string;
+      notes?: string;
+      payment: PaymentMethod;
+      paid?: boolean;
+      paymentRef?: string;
+    }) => {
+      if (cartLines.length === 0) return null;
+      const items = cartLines.map(({ product, qty }) => ({
+        productId: product.id,
+        name: product.name,
+        qty,
+        price: product.price,
+      }));
+      const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const deliveryFee = deliveryFeeFor(cartLines, input.fulfillment);
       const reservation: Reservation = {
         id: makeId(),
         code: makeCode(),
@@ -275,7 +319,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         date: input.date,
         time: input.time,
         items,
-        total: items.reduce((sum, item) => sum + item.price * item.qty, 0),
+        fulfillment: input.fulfillment,
+        address: input.address?.trim() ?? '',
+        notes: input.notes?.trim() ?? '',
+        deliveryFee,
+        total: subtotal + deliveryFee,
+        payment: input.payment,
+        paid: input.paid ?? false,
+        paymentRef: input.paymentRef,
         createdAt: new Date().toISOString(),
         collected: false,
       };
@@ -286,7 +337,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       }));
       return reservation;
     },
-    [state.cart, state.products],
+    [cartLines],
   );
 
   const toggleCollected = useCallback((id: string) => {
@@ -351,17 +402,15 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => setState((prev) => ({ ...prev, loggedIn: false })), []);
 
-  const cartLines = useMemo(
-    () =>
-      state.cart.flatMap((line: CartLine) => {
-        const product = state.products.find((item) => item.id === line.productId);
-        return product ? [{ product, qty: line.qty }] : [];
-      }),
-    [state.cart, state.products],
-  );
-
   const cartCount = cartLines.reduce((sum, line) => sum + line.qty, 0);
   const cartTotal = cartLines.reduce((sum, line) => sum + line.qty * line.product.price, 0);
+  const panettoneCount = panettoniIn(cartLines);
+  const deliveryFee = deliveryFeeFor(cartLines, state.fulfillment);
+  const orderTotal = cartTotal + deliveryFee;
+
+  const setFulfillment = useCallback((fulfillment: Fulfillment) => {
+    setState((prev) => ({ ...prev, fulfillment }));
+  }, []);
 
   const value: ShopContextValue = {
     state,
@@ -369,6 +418,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     storageError,
     cartCount,
     cartTotal,
+    panettoneCount,
+    deliveryFee,
+    orderTotal,
+    fulfillment: state.fulfillment,
+    setFulfillment,
     cartOpen,
     setCartOpen,
     productById,
