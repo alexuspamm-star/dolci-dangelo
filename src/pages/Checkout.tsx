@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useShop, useCartLines } from '../store/ShopContext';
 import { DELIVERY, deliveryFeeFor, panettoniIn } from '../data/delivery';
+import { packagingName, packagingPrice } from '../data/packaging';
 import {
   PAYMENT_CANCEL_PARAM,
   PAYMENT_RETURN_PARAM,
@@ -62,7 +63,7 @@ export function Checkout() {
     [date, state.hours, state.closures],
   );
 
-  const total = lines.reduce((sum, line) => sum + line.product.price * line.qty, 0);
+  const total = lines.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
   const panettoni = panettoniIn(lines);
   const fee = deliveryFeeFor(lines, fulfillment);
   const grandTotal = total + fee;
@@ -128,10 +129,14 @@ export function Checkout() {
     setPaying(true);
     setError('');
     const result = await startOnlinePayment({
-      lines: lines.map(({ product, qty }) => ({
+      lines: lines.map(({ product, qty, packagingId, unitPrice }) => ({
         name: product.name,
         qty,
-        price: product.price,
+        price: unitPrice,
+        packaging:
+          product.location === 'vetrina'
+            ? packagingName(state.packaging, packagingId)
+            : undefined,
       })),
       fulfillment,
       panettoni,
@@ -341,16 +346,29 @@ export function Checkout() {
         <aside className="summary">
           <h2>Il tuo ordine</h2>
           <ul className="summary__items">
-            {lines.map(({ product, qty }) => (
-              <li key={product.id}>
-                <span className="summary__qty">{qty}×</span>
-                <span className="summary__name">
-                  {product.name}
-                  <em>{product.unit}</em>
-                </span>
-                <strong>{money(product.price * qty)}</strong>
-              </li>
-            ))}
+            {lines.map(({ id, product, qty, packagingId, unitPrice }) => {
+              const pack =
+                product.location === 'vetrina'
+                  ? packagingName(state.packaging, packagingId)
+                  : undefined;
+              const packPrice = pack ? packagingPrice(state.packaging, packagingId) : 0;
+              return (
+                <li key={id}>
+                  <span className="summary__qty">{qty}×</span>
+                  <span className="summary__name">
+                    {product.name}
+                    <em>{product.unit}</em>
+                    {pack && (
+                      <span className="summary__pack">
+                        Confezione: {pack}
+                        {packPrice > 0 ? ` · +${money(packPrice)}` : ''}
+                      </span>
+                    )}
+                  </span>
+                  <strong>{money(unitPrice * qty)}</strong>
+                </li>
+              );
+            })}
           </ul>
 
           <div className="summary__rows">

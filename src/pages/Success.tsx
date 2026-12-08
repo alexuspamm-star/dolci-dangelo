@@ -108,9 +108,12 @@ export function Success() {
 
         <ul className="confirm__items">
           {reservation.items.map((item) => (
-            <li key={item.productId}>
+            <li key={`${item.productId}-${item.packaging ?? ''}`}>
               <span>{item.qty}×</span>
-              {item.name}
+              <span className="confirm__item-name">
+                {item.name}
+                {item.packaging && <em>Confezione: {item.packaging}</em>}
+              </span>
               <strong>{money(item.price * item.qty)}</strong>
             </li>
           ))}

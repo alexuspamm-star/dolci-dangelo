@@ -14,13 +14,28 @@ export interface Product {
   unit: string;
   description: string;
   ingredients: string[];
+  /** Copertina del prodotto (prima foto della galleria). */
   image: string;
+  /** Galleria: la prima foto è la copertina. */
+  images?: string[];
   tag?: string;
 }
 
+/** Tipo di impacchettamento scelto per un panettone. */
+export interface Packaging {
+  id: string;
+  name: string;
+  note: string;
+  /** Supplemento per pezzo, in euro. */
+  price: number;
+}
+
 export interface CartLine {
+  /** Prodotto + confezione: due confezioni diverse sono due righe distinte. */
+  id: string;
   productId: string;
   qty: number;
+  packagingId?: string;
 }
 
 export interface ReservationItem {
@@ -28,6 +43,7 @@ export interface ReservationItem {
   name: string;
   qty: number;
   price: number;
+  packaging?: string;
 }
 
 export interface Reservation {
@@ -92,6 +108,8 @@ export interface Account {
 
 export interface ShopState {
   products: Product[];
+  /** Tipi di impacchettamento disponibili nella scheda del panettone. */
+  packaging: Packaging[];
   /** Come ricevere l'ordine: scelta fatta nel carrello. */
   fulfillment: Fulfillment;
   /** I panettoni della vetrina sono già stati uniti al catalogo salvato. */

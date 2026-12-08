@@ -1,9 +1,9 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { useShop } from '../store/ShopContext';
 import { Stars } from '../components/Stars';
 import { longDate, money, todayISO, WEEKDAYS, hoursSummary } from '../utils';
-import type { DayHours, HoursWindow, Location, Product, Reservation } from '../types';
+import type { DayHours, HoursWindow, Location, Packaging, Product, Reservation } from '../types';
 import { buildVariants, readPhotoFile, type PhotoVariant } from '../imageVariants';
 
 const NAV_ITEMS = [
@@ -230,8 +230,9 @@ function BookingCard({ reservation }: { reservation: Reservation }) {
         )}
         <ul className="booking__items">
           {reservation.items.map((item) => (
-            <li key={item.productId}>
+            <li key={`${item.productId}-${item.packaging ?? ''}`}>
               <span>{item.qty}×</span> {item.name}
+              {item.packaging ? ` · ${item.packaging}` : ''}
             </li>
           ))}
         </ul>
@@ -892,6 +893,152 @@ const EMPTY_DRAFT = {
 };
 
 const UNITS = ['cad.', 'intera', 'intero', 'teglia', 'kg'];
+const MAX_PHOTOS = 6;
+
+/** Importo in euro scritto con la virgola; 0 se non è un numero valido. */
+const parsePrice = (value: string) => {
+  const parsed = Number(value.replace(',', '.'));
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) / 100 : 0;
+};
+
+function PackagingRow({ pack }: { pack: Packaging }) {
+  const { state, updatePackaging, removePackaging } = useShop();
+  const [name, setName] = useState(pack.name);
+  const [note, setNote] = useState(pack.note);
+  const [price, setPrice] = useState(String(pack.price).replace('.', ','));
+
+  const commit = () => {
+    const clean = name.trim();
+    if (!clean) {
+      setName(pack.name);
+      return;
+    }
+    const extra = parsePrice(price);
+    if (clean !== pack.name || note.trim() !== pack.note || extra !== pack.price) {
+      updatePackaging({ ...pack, name: clean, note, price: extra });
+      setPrice(String(extra).replace('.', ','));
+    }
+  };
+
+  // Invio chiude il campo e fa scattare il salvataggio, come il blur.
+  const saveOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    event.currentTarget.blur();
+  };
+
+  return (
+    <li className="pack-row">
+      <input
+        type="text"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        onBlur={commit}
+        onKeyDown={saveOnEnter}
+        aria-label={`Nome della confezione ${pack.name}`}
+      />
+      <input
+        type="text"
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        onBlur={commit}
+        onKeyDown={saveOnEnter}
+        placeholder="Nota per il cliente"
+        aria-label={`Nota della confezione ${pack.name}`}
+      />
+      <label className="pack-row__price">
+        <span>+ €</span>
+        <input
+          type="text"
+          inputMode="decimal"
+          value={price}
+          onChange={(event) => setPrice(event.target.value)}
+          onBlur={commit}
+          onKeyDown={saveOnEnter}
+          aria-label={`Prezzo aggiuntivo della confezione ${pack.name}`}
+        />
+      </label>
+      <button
+        type="button"
+        className="mini-btn mini-btn--danger"
+        onClick={() => removePackaging(pack.id)}
+        disabled={state.packaging.length <= 1}
+        title={state.packaging.length <= 1 ? 'Deve restare almeno una confezione' : undefined}
+      >
+        Elimina
+      </button>
+    </li>
+  );
+}
+
+function PackagingAdmin() {
+  const { state, addPackaging, storageError } = useShop();
+  const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+  const [price, setPrice] = useState('');
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!name.trim()) return;
+    addPackaging(name, note, parsePrice(price));
+    setName('');
+    setNote('');
+    setPrice('');
+  };
+
+  return (
+    <section className="dash-section">
+      <div className="dash-section__head">
+        <h2 className="dash-section__title">Tipi di impacchettamento</h2>
+        <span className="dash-section__note">Salvataggio automatico</span>
+      </div>
+      <p className="field-note">
+        Il cliente li trova nella scheda di ogni panettone, prima di aggiungere al carrello. Il
+        supplemento si somma al prezzo di ogni pezzo.
+      </p>
+
+      <ul className="pack-list">
+        {state.packaging.map((pack) => (
+          <PackagingRow key={pack.id} pack={pack} />
+        ))}
+      </ul>
+
+      <form className="pack-add" onSubmit={submit}>
+        <input
+          type="text"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="Nuova confezione (es. Cofanetto legno)"
+          aria-label="Nome della nuova confezione"
+        />
+        <input
+          type="text"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="Nota facoltativa"
+          aria-label="Nota della nuova confezione"
+        />
+        <input
+          type="text"
+          inputMode="decimal"
+          value={price}
+          onChange={(event) => setPrice(event.target.value)}
+          placeholder="Supplemento €"
+          aria-label="Prezzo aggiuntivo della nuova confezione"
+        />
+        <button type="submit" className="btn btn--ghost btn--ghost-dark btn--sm">
+          + Aggiungi
+        </button>
+      </form>
+
+      {storageError && (
+        <p className="form-error" role="alert">
+          {storageError}
+        </p>
+      )}
+    </section>
+  );
+}
 
 function ProductsAdmin() {
   const { products, storageError, addProduct, updateProduct, deleteProduct } = useShop();
@@ -900,7 +1047,7 @@ function ProductsAdmin() {
   const [formOpen, setFormOpen] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [variants, setVariants] = useState<PhotoVariant[]>([]);
-  const [chosen, setChosen] = useState('');
+  const [gallery, setGallery] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -921,7 +1068,7 @@ function ProductsAdmin() {
     setEditingId(null);
     setPhotos([]);
     setVariants([]);
-    setChosen('');
+    setGallery([]);
     setError('');
   };
 
@@ -945,7 +1092,7 @@ function ProductsAdmin() {
     setEditingId(product.id);
     setPhotos([]);
     setVariants([]);
-    setChosen(product.image);
+    setGallery(product.images?.length ? product.images : [product.image]);
     setError('');
     setNotice('');
     setFormOpen(true);
@@ -961,12 +1108,31 @@ function ProductsAdmin() {
       const sources = await Promise.all(files.map(readPhotoFile));
       setPhotos(sources);
       setVariants([]);
-      setChosen('');
     } catch {
       setError('Non riesco a leggere una delle foto: prova con JPG o PNG.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const onGalleryFiles = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    if (files.length === 0) return;
+    setBusy(true);
+    setError('');
+    try {
+      const sources = await Promise.all(files.slice(0, MAX_PHOTOS).map(readPhotoFile));
+      setGallery((prev) => [...prev, ...sources].slice(0, MAX_PHOTOS));
+    } catch {
+      setError('Non riesco a leggere una delle foto: prova con JPG o PNG.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const makeCover = (src: string) => {
+    setGallery((prev) => [src, ...prev.filter((item) => item !== src)]);
   };
 
   const generate = async () => {
@@ -979,7 +1145,7 @@ function ProductsAdmin() {
     try {
       const list = await buildVariants(photos);
       setVariants(list);
-      setChosen(list[0].src);
+      makeCover(list[0].src);
     } catch {
       setError('Generazione non riuscita: riprova con foto più leggere.');
     } finally {
@@ -1006,10 +1172,11 @@ function ProductsAdmin() {
       setError('Scrivi una breve descrizione, almeno una frase.');
       return;
     }
-    if (!chosen) {
-      setError('Carica le foto e scegli una delle 5 proposte.');
+    if (gallery.length === 0) {
+      setError('Carica almeno una foto del dolce.');
       return;
     }
+    const images = gallery.slice(0, MAX_PHOTOS);
 
     const payload = {
       name: draft.name.trim(),
@@ -1021,7 +1188,8 @@ function ProductsAdmin() {
         .split(',')
         .map((ingredient) => ingredient.trim())
         .filter(Boolean),
-      image: chosen,
+      image: images[0],
+      images,
       tag: draft.tag.trim() || undefined,
     };
 
@@ -1128,6 +1296,8 @@ function ProductsAdmin() {
           </div>
         )}
       </section>
+
+      <PackagingAdmin />
 
       <div className="pa-toolbar">
         <h2 className="dash-section__title">Catalogo</h2>
@@ -1291,8 +1461,8 @@ function ProductsAdmin() {
                   <button
                     type="button"
                     key={variant.id}
-                    className={`pa-variant ${chosen === variant.src ? 'is-chosen' : ''}`}
-                    onClick={() => setChosen(variant.src)}
+                    className={`pa-variant ${gallery[0] === variant.src ? 'is-chosen' : ''}`}
+                    onClick={() => makeCover(variant.src)}
                   >
                     <img src={variant.src} alt={variant.label} />
                     <span>{variant.label}</span>
@@ -1301,13 +1471,62 @@ function ProductsAdmin() {
               </div>
             )}
 
-            {chosen && variants.length === 0 && (
-              <div className="pa-current">
-                <span className="pa-label">Foto attuale</span>
-                <img src={chosen} alt="Foto selezionata" />
-                <span className="field-note">Carica nuove foto per cambiarla.</span>
+            <div className="pa-gallery">
+              <div className="pa-photos__head">
+                <div>
+                  <span className="pa-label">
+                    Galleria del dolce · {gallery.length}/{MAX_PHOTOS}
+                  </span>
+                  <p className="field-note">
+                    La prima foto è la copertina. Le altre si vedono nella scheda del panettone.
+                  </p>
+                </div>
+                <label className="btn btn--ghost btn--ghost-dark btn--sm">
+                  Aggiungi foto
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={onGalleryFiles}
+                    disabled={gallery.length >= MAX_PHOTOS}
+                    hidden
+                  />
+                </label>
               </div>
-            )}
+
+              {gallery.length > 0 ? (
+                <ul className="pa-gallery__list">
+                  {gallery.map((src, index) => (
+                    <li className={`pa-gallery__item ${index === 0 ? 'is-cover' : ''}`} key={index}>
+                      <img src={src} alt={`Foto ${index + 1}`} />
+                      {index === 0 ? (
+                        <span className="pa-gallery__badge">Copertina</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="mini-btn"
+                          onClick={() => makeCover(src)}
+                        >
+                          Rendi copertina
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="pa-gallery__remove"
+                        onClick={() => setGallery((prev) => prev.filter((_, i) => i !== index))}
+                        aria-label={`Rimuovi foto ${index + 1}`}
+                      >
+                        ✕
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="field-note">
+                  Carica le foto, genera una copertina oppure aggiungile qui alla galleria.
+                </p>
+              )}
+            </div>
           </div>
 
           {error && (

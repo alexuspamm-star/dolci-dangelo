@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { useShop } from '../store/ShopContext';
 import { DELIVERY } from '../data/delivery';
 import { money } from '../utils';
@@ -32,15 +33,22 @@ const Truck = () => (
 );
 
 export function NicheShowcase() {
-  const { products, addToCart } = useShop();
+  const { state, products, addToCart } = useShop();
+  const packaging = state.packaging;
+  const navigate = useNavigate();
   const items = products.filter((product) => product.location === 'vetrina');
+  const defaultPack = packaging[0]?.id ?? '';
 
   const [openId, setOpenId] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
+  const [packId, setPackId] = useState(defaultPack);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
 
   const index = items.findIndex((item) => item.id === openId);
   const shown = index < 0 ? null : items[index];
+  const packPrice = packaging.find((pack) => pack.id === packId)?.price ?? 0;
+  const unitPrice = (shown?.price ?? 0) + packPrice;
 
   const triggers = useRef(new Map<string, HTMLButtonElement | null>());
   const openIdRef = useRef<string | null>(null);
@@ -56,12 +64,14 @@ export function NicheShowcase() {
     requestAnimationFrame(() => triggers.current.get(from)?.focus());
   }, []);
 
-  // Cambiando panettone quantità e conferma ripartono da capo.
+  // Cambiando panettone quantità, confezione e foto ripartono da capo.
   useEffect(() => {
     setQty(1);
+    setPackId(defaultPack);
+    setPhoto(null);
     setAdded(false);
     window.clearTimeout(addedTimer.current);
-  }, [openId]);
+  }, [openId, defaultPack]);
 
   // Scheda aperta: Esc chiude, il fondo non scorre e il focus entra nella scheda.
   useEffect(() => {
@@ -88,12 +98,24 @@ export function NicheShowcase() {
     setOpenId(items[(index + delta + items.length) % items.length].id);
   };
 
+  const addSelection = () => {
+    if (shown) addToCart(shown.id, qty, packId || undefined);
+  };
+
   const add = () => {
     if (!shown) return;
-    addToCart(shown.id, qty);
+    addSelection();
     setAdded(true);
     window.clearTimeout(addedTimer.current);
     addedTimer.current = window.setTimeout(() => setAdded(false), 2400);
+  };
+
+  // Acquisto immediato: aggiunge la scelta e porta dritto al checkout.
+  const buyNow = () => {
+    if (!shown) return;
+    addSelection();
+    close();
+    navigate('/checkout');
   };
 
   const scrollToPick = () => {
@@ -131,7 +153,7 @@ export function NicheShowcase() {
         <div className="vs-hero__art">
           <img
             src="/images/vetrina/hero-panettone.webp"
-            alt="Panettone tradizionale Dolci d'Angelo su un vassoio d'oro"
+            alt="Fetta di panettone con uvetta e canditi su un'alzata d'oro, tra decorazioni natalizie"
             fetchPriority="high"
           />
         </div>
@@ -194,7 +216,25 @@ export function NicheShowcase() {
               </button>
 
               <div className="vs-detail__art">
-                <img src={shown.image} alt="" />
+                <img src={photo ?? shown.image} alt="" />
+                {shown.images && shown.images.length > 1 && (
+                  <div className="vs-thumbs" role="group" aria-label="Foto del panettone">
+                    {shown.images.map((src, photoIndex) => (
+                      <button
+                        type="button"
+                        key={src}
+                        className={`vs-thumbs__item ${
+                          (photo ?? shown.image) === src ? 'is-on' : ''
+                        }`}
+                        onClick={() => setPhoto(src)}
+                        aria-pressed={(photo ?? shown.image) === src}
+                        aria-label={`Foto ${photoIndex + 1}`}
+                      >
+                        <img src={src} alt="" />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="vs-detail__body">
@@ -206,13 +246,36 @@ export function NicheShowcase() {
                   {shown.name}
                 </h2>
                 <p className="vs-detail__price">
-                  {money(shown.price)} <span>{shown.unit}</span>
+                  {money(unitPrice)} <span>{shown.unit}</span>
                 </p>
                 <p className="vs-detail__desc">{shown.description}</p>
                 <p className="vs-detail__ing">
                   <span>Ingredienti</span>
                   {shown.ingredients.join(' · ')}
                 </p>
+
+                {packaging.length > 0 && (
+                  <fieldset className="vs-pack">
+                    <legend>Impacchettamento</legend>
+                    <div className="vs-pack__options">
+                      {packaging.map((pack) => (
+                        <button
+                          type="button"
+                          key={pack.id}
+                          className={`vs-pack__opt ${packId === pack.id ? 'is-on' : ''}`}
+                          onClick={() => setPackId(pack.id)}
+                          aria-pressed={packId === pack.id}
+                        >
+                          <span className="vs-pack__name">
+                            {pack.name}
+                            {pack.price > 0 && <strong>+{money(pack.price)}</strong>}
+                          </span>
+                          {pack.note && <em>{pack.note}</em>}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
 
                 <div className="vs-detail__buy">
                   <div className="vs-qty" role="group" aria-label="Quanti panettoni">
@@ -246,6 +309,10 @@ export function NicheShowcase() {
                       : 'Aggiungi al carrello'}
                   </button>
                 </div>
+
+                <button type="button" className="vs-buynow" onClick={buyNow}>
+                  Acquista ora · {money(unitPrice * qty)}
+                </button>
 
                 <p className="vs-detail__delivery">
                   <Truck />

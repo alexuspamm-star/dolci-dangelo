@@ -40,11 +40,15 @@ export default async function handler(req, res) {
   }
 
   const items = (Array.isArray(body.items) ? body.items : [])
-    .map((item) => ({
-      name: String(item?.name ?? '').trim().slice(0, 120),
-      qty: Math.min(20, Math.max(1, Math.trunc(Number(item?.qty) || 0))),
-      price: Math.round((Number(item?.price) || 0) * 100),
-    }))
+    .map((item) => {
+      const name = String(item?.name ?? '').trim().slice(0, 120);
+      const packaging = String(item?.packaging ?? '').trim().slice(0, 60);
+      return {
+        name: packaging ? `${name} · ${packaging}` : name,
+        qty: Math.min(20, Math.max(1, Math.trunc(Number(item?.qty) || 0))),
+        price: Math.round((Number(item?.price) || 0) * 100),
+      };
+    })
     .filter((item) => item.name && item.qty > 0 && item.price > 0);
 
   if (items.length === 0) return res.status(400).json({ error: 'empty_cart' });

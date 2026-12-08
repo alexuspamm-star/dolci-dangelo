@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useShop } from '../store/ShopContext';
 import type { Location } from '../types';
 import { DELIVERY } from '../data/delivery';
+import { packagingName, priceWithPackaging } from '../data/packaging';
 import { money } from '../utils';
 
 const TruckIcon = () => (
@@ -84,7 +85,21 @@ export function Navbar() {
 
   const lines = state.cart.flatMap((line) => {
     const product = productById(line.productId);
-    return product ? [{ product, qty: line.qty }] : [];
+    const packaging =
+      product?.location === 'vetrina'
+        ? packagingName(state.packaging, line.packagingId)
+        : '';
+    return product
+      ? [
+          {
+            id: line.id,
+            product,
+            qty: line.qty,
+            packaging,
+            unitPrice: priceWithPackaging(product.price, state.packaging, line.packagingId),
+          },
+        ]
+      : [];
   });
 
   return (
@@ -172,8 +187,8 @@ export function Navbar() {
               ) : (
                 <>
                   <ul className="cart-lines">
-                    {lines.map(({ product, qty }) => (
-                      <li className="cart-line" key={product.id}>
+                    {lines.map(({ id, product, qty, packaging, unitPrice }) => (
+                      <li className="cart-line" key={id}>
                         <span
                           className={`cart-line__art ${
                             product.location === 'freezer' ? 'cart-line__art--plate' : ''
@@ -189,31 +204,39 @@ export function Navbar() {
                           >
                             {product.name}
                           </Link>
-                          <span className="cart-line__price">{money(product.price)} cad.</span>
+                          <span className="cart-line__price">{money(unitPrice)} cad.</span>
+                          {packaging && (
+                            <span className="cart-line__pack">
+                              {packaging}
+                              {unitPrice > product.price
+                                ? ` · +${money(unitPrice - product.price)}`
+                                : ''}
+                            </span>
+                          )}
                           <span className="stepper stepper--sm">
                             <button
                               type="button"
-                              onClick={() => setQty(product.id, qty - 1)}
-                              aria-label={`Riduci ${product.name}`}
+                              onClick={() => setQty(id, qty - 1)}
+                              aria-label={`Riduci ${product.name}${packaging ? `, ${packaging}` : ''}`}
                             >
                               −
                             </button>
                             <span aria-live="polite">{qty}</span>
                             <button
                               type="button"
-                              onClick={() => setQty(product.id, qty + 1)}
-                              aria-label={`Aumenta ${product.name}`}
+                              onClick={() => setQty(id, qty + 1)}
+                              aria-label={`Aumenta ${product.name}${packaging ? `, ${packaging}` : ''}`}
                             >
                               +
                             </button>
                           </span>
                         </span>
                         <span className="cart-line__right">
-                          <strong>{money(product.price * qty)}</strong>
+                          <strong>{money(unitPrice * qty)}</strong>
                           <button
                             type="button"
                             className="cart-line__remove"
-                            onClick={() => removeFromCart(product.id)}
+                            onClick={() => removeFromCart(id)}
                           >
                             Rimuovi
                           </button>

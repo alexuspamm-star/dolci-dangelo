@@ -15,6 +15,7 @@ import type {
   Contacts,
   DayHours,
   Fulfillment,
+  Packaging,
   PaymentMethod,
   Product,
   Reservation,
@@ -22,6 +23,7 @@ import type {
   ShopState,
 } from '../types';
 import { seedProducts } from '../data/products';
+import { cartLineId, priceWithPackaging, seedPackaging } from '../data/packaging';
 import { deliveryFeeFor, panettoniIn } from '../data/delivery';
 import { todayISO } from '../utils';
 import { defaultHours } from '../components/Reviews';
@@ -64,6 +66,7 @@ const seedReviews: Review[] = [
 
 const initialState: ShopState = {
   products: seedProducts,
+  packaging: seedPackaging,
   fulfillment: 'pickup',
   panettoniSeeded: true,
   cart: [],
@@ -96,10 +99,42 @@ const loadState = (): ShopState => {
           (product) =>
             product.location === 'vetrina' && !stored.some((item) => item.id === product.id),
         );
+    // Le confezioni salvate prima dei supplementi non hanno price: prendono
+    // il prezzo del seed o 0.
+    const packaging: Packaging[] = (
+      Array.isArray(parsed.packaging) && parsed.packaging.length
+        ? parsed.packaging
+        : seedPackaging
+    ).map((pack: Packaging) => ({
+      ...pack,
+      price:
+        Number.isFinite(pack.price) && pack.price >= 0
+          ? Math.round(pack.price * 100) / 100
+          : (seedPackaging.find((seed) => seed.id === pack.id)?.price ?? 0),
+    }));
+    // Righe salvate prima delle confezioni (o senza id): prendono la prima
+    // confezione disponibile e un id che tiene separati i pacchi diversi.
+    const vetrina = new Set(
+      [...panettoni, ...stored]
+        .filter((product) => product.location === 'vetrina')
+        .map((product) => product.id),
+    );
+    const cart = Array.isArray(parsed.cart)
+      ? parsed.cart.map((line: CartLine) => {
+          const packagingId = vetrina.has(line.productId)
+            ? line.packagingId && packaging.some((pack) => pack.id === line.packagingId)
+              ? line.packagingId
+              : packaging[0].id
+            : undefined;
+          return { ...line, packagingId, id: cartLineId(line.productId, packagingId) };
+        })
+      : [];
     return {
       ...initialState,
       ...parsed,
       products: [...panettoni, ...stored],
+      packaging,
+      cart,
       panettoniSeeded: true,
       fulfillment: parsed.fulfillment === 'delivery' ? 'delivery' : 'pickup',
       hours: { ...defaultHours, ...(parsed.hours ?? {}) },
@@ -148,9 +183,12 @@ interface ShopContextValue {
   addProduct: (input: Omit<Product, 'id'>) => Product | null;
   updateProduct: (product: Product) => boolean;
   deleteProduct: (id: string) => void;
-  addToCart: (productId: string, qty: number) => void;
-  setQty: (productId: string, qty: number) => void;
-  removeFromCart: (productId: string) => void;
+  addPackaging: (name: string, note: string, price: number) => Packaging | null;
+  updatePackaging: (packaging: Packaging) => void;
+  removePackaging: (id: string) => void;
+  addToCart: (productId: string, qty: number, packagingId?: string) => void;
+  setQty: (lineId: string, qty: number) => void;
+  removeFromCart: (lineId: string) => void;
   clearCart: () => void;
   createReservation: (input: {
     name: string;
@@ -252,30 +290,102 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const addToCart = useCallback((productId: string, qty: number) => {
+  const addPackaging = useCallback(
+    (name: string, note: string, price: number) => {
+      const label = name.trim();
+      if (!label) return null;
+      const base = slugify(label) || 'confezione';
+      let id = base;
+      let suffix = 2;
+      while (state.packaging.some((pack) => pack.id === id)) {
+        id = `${base}-${suffix}`;
+        suffix += 1;
+      }
+      const pack: Packaging = {
+        id,
+        name: label,
+        note: note.trim(),
+        price: Number.isFinite(price) ? Math.max(0, Math.round(price * 100) / 100) : 0,
+      };
+      const next: ShopState = { ...state, packaging: [...state.packaging, pack] };
+      if (!persist(next)) return null;
+      setState(next);
+      return pack;
+    },
+    [persist, state],
+  );
+
+  const updatePackaging = useCallback(
+    (packaging: Packaging) => {
+      const name = packaging.name.trim();
+      if (!name) return;
+      setState((prev) => ({
+        ...prev,
+        packaging: prev.packaging.map((pack) =>
+          pack.id === packaging.id
+            ? {
+                ...pack,
+                name,
+                note: packaging.note.trim(),
+                price: Math.max(0, Math.round((packaging.price || 0) * 100) / 100),
+              }
+            : pack,
+        ),
+      }));
+    },
+    [],
+  );
+
+  const removePackaging = useCallback((id: string) => {
     setState((prev) => {
-      const existing = prev.cart.find((line) => line.productId === productId);
+      if (prev.packaging.length <= 1) return prev;
+      const packaging = prev.packaging.filter((pack) => pack.id !== id);
+      const fallback = packaging[0].id;
+      // Le righe della confezione eliminata passano alla prima rimasta; se
+      // esisteva già una riga per quella confezione, le quantità si sommano.
+      const cart = prev.cart
+        .map((line) =>
+          line.packagingId === id
+            ? { ...line, packagingId: fallback, id: cartLineId(line.productId, fallback) }
+            : line,
+        )
+        .reduce<CartLine[]>((lines, line) => {
+          const index = lines.findIndex((item) => item.id === line.id);
+          if (index < 0) lines.push(line);
+          else lines[index] = { ...lines[index], qty: lines[index].qty + line.qty };
+          return lines;
+        }, []);
+      return { ...prev, packaging, cart };
+    });
+  }, []);
+
+  const addToCart = useCallback((productId: string, qty: number, packagingId?: string) => {
+    setState((prev) => {
+      const product = prev.products.find((item) => item.id === productId);
+      // La confezione riguarda solo i panettoni della vetrina.
+      const pack =
+        product?.location === 'vetrina' ? (packagingId ?? prev.packaging[0]?.id) : undefined;
+      const id = cartLineId(productId, pack);
+      const existing = prev.cart.find((line) => line.id === id);
       const cart = existing
-        ? prev.cart.map((line) =>
-            line.productId === productId ? { ...line, qty: line.qty + qty } : line,
-          )
-        : [...prev.cart, { productId, qty }];
+        ? prev.cart.map((line) => (line.id === id ? { ...line, qty: line.qty + qty } : line))
+        : [...prev.cart, { id, productId, qty, packagingId: pack }];
       return { ...prev, cart };
     });
   }, []);
 
-  const setQty = useCallback((productId: string, qty: number) => {
+  const setQty = useCallback((lineId: string, qty: number) => {
     setState((prev) => ({
       ...prev,
       cart:
         qty <= 0
-          ? prev.cart.filter((line) => line.productId !== productId)
-          : prev.cart.map((line) => (line.productId === productId ? { ...line, qty } : line)),
+          ? prev.cart.filter((line) => line.id !== lineId)
+          : prev.cart.map((line) => (line.id === lineId ? { ...line, qty } : line)),
     }));
   }, []);
 
-  const removeFromCart = useCallback((productId: string) => {
-    setState((prev) => ({ ...prev, cart: prev.cart.filter((l) => l.productId !== productId) }));
+  const removeFromCart = useCallback((lineId: string) => {
+    setState((prev) => ({ ...prev, cart: prev.cart.filter((l) => l.id !== lineId) }));
   }, []);
 
   const clearCart = useCallback(() => setState((prev) => ({ ...prev, cart: [] })), []);
@@ -284,9 +394,23 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     () =>
       state.cart.flatMap((line: CartLine) => {
         const product = state.products.find((item) => item.id === line.productId);
-        return product ? [{ product, qty: line.qty }] : [];
+        return product
+          ? [
+              {
+                id: line.id,
+                product,
+                qty: line.qty,
+                packagingId: line.packagingId,
+                unitPrice: priceWithPackaging(
+                  product.price,
+                  state.packaging,
+                  line.packagingId,
+                ),
+              },
+            ]
+          : [];
       }),
-    [state.cart, state.products],
+    [state.cart, state.products, state.packaging],
   );
 
   const createReservation = useCallback(
@@ -303,11 +427,15 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       paymentRef?: string;
     }) => {
       if (cartLines.length === 0) return null;
-      const items = cartLines.map(({ product, qty }) => ({
+      const items = cartLines.map(({ product, qty, packagingId, unitPrice }) => ({
         productId: product.id,
         name: product.name,
         qty,
-        price: product.price,
+        price: unitPrice,
+        packaging:
+          product.location === 'vetrina'
+            ? state.packaging.find((pack) => pack.id === packagingId)?.name
+            : undefined,
       }));
       const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
       const deliveryFee = deliveryFeeFor(cartLines, input.fulfillment);
@@ -337,7 +465,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       }));
       return reservation;
     },
-    [cartLines],
+    [cartLines, state.packaging],
   );
 
   const toggleCollected = useCallback((id: string) => {
@@ -403,7 +531,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => setState((prev) => ({ ...prev, loggedIn: false })), []);
 
   const cartCount = cartLines.reduce((sum, line) => sum + line.qty, 0);
-  const cartTotal = cartLines.reduce((sum, line) => sum + line.qty * line.product.price, 0);
+  const cartTotal = cartLines.reduce((sum, line) => sum + line.qty * line.unitPrice, 0);
   const panettoneCount = panettoniIn(cartLines);
   const deliveryFee = deliveryFeeFor(cartLines, state.fulfillment);
   const orderTotal = cartTotal + deliveryFee;
@@ -429,6 +557,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     addProduct,
     updateProduct,
     deleteProduct,
+    addPackaging,
+    updatePackaging,
+    removePackaging,
     addToCart,
     setQty,
     removeFromCart,
@@ -461,7 +592,17 @@ export function useCartLines() {
   const { state } = useShop();
   return state.cart.flatMap((line) => {
     const product = state.products.find((item) => item.id === line.productId);
-    return product ? [{ product, qty: line.qty }] : [];
+    return product
+      ? [
+          {
+            id: line.id,
+            product,
+            qty: line.qty,
+            packagingId: line.packagingId,
+            unitPrice: priceWithPackaging(product.price, state.packaging, line.packagingId),
+          },
+        ]
+      : [];
   });
 }
 

@@ -20,7 +20,13 @@ export type PendingOrder = {
   payment: PaymentMethod;
 };
 
-export type CheckoutLine = { name: string; qty: number; price: number };
+export type CheckoutLine = {
+  name: string;
+  qty: number;
+  price: number;
+  /** Confezione scelta nella scheda del panettone. */
+  packaging?: string;
+};
 
 export type OnlinePaymentResult = { ok: true } | { ok: false; error: 'not-configured' | 'failed' };
 
