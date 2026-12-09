@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
 /**
@@ -10,7 +10,9 @@ import react from '@vitejs/plugin-react';
 const apiDev = (): Plugin => ({
   name: 'api-dev',
   configureServer(server) {
-    const password = process.env.ADMIN_PASSWORD || 'DolciAngelo2026!';
+    // Legge anche il file .env: `npm run dev` non lo mette in process.env.
+    const env = loadEnv(server.config.mode, process.cwd(), '');
+    const password = env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'DolciAngelo2026!';
     let notifyEmail = '';
 
     const json = (res: { end: (body: string) => void }, status: number, body: unknown) => {
