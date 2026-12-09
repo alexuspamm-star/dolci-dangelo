@@ -1,15 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useShop, useCartLines } from '../store/ShopContext';
-import { DELIVERY, deliveryFeeFor, panettoniIn } from '../data/delivery';
+import { DELIVERY, deliveryFeeFor } from '../data/delivery';
 import { packagingName, packagingPrice } from '../data/packaging';
-import {
-  PAYMENT_CANCEL_PARAM,
-  PAYMENT_RETURN_PARAM,
-  clearPendingOrder,
-  readPendingOrder,
-  startOnlinePayment,
-} from '../payments';
 import {
   addDays,
   closureFor,
@@ -26,17 +19,15 @@ export function Checkout() {
   const { state, createReservation, fulfillment } = useShop();
   const lines = useCartLines();
   const navigate = useNavigate();
-  const [search] = useSearchParams();
 
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [paying, setPaying] = useState(false);
 
   const delivery = fulfillment === 'delivery';
 
@@ -64,57 +55,32 @@ export function Checkout() {
   );
 
   const total = lines.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
-  const panettoni = panettoniIn(lines);
   const fee = deliveryFeeFor(lines, fulfillment);
   const grandTotal = total + fee;
 
+  // Il ritiro non chiede l'ora: si passa in giornata.
+  const emailLooksRight = !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
   const canBook =
     lines.length > 0 &&
     Boolean(date) &&
-    Boolean(time) &&
+    (!delivery || Boolean(time)) &&
     name.trim().length > 1 &&
     phone.replace(/\D/g, '').length >= 6 &&
+    emailLooksRight &&
     (!delivery || address.trim().length > 4);
 
-  // Ritorno da Stripe: l'ordine in sospeso chiude la prenotazione.
-  const returning = search.get(PAYMENT_RETURN_PARAM) === '1';
-  const cancelled = search.get(PAYMENT_CANCEL_PARAM) === '1';
-  const handled = useRef(false);
-
-  useEffect(() => {
-    if (handled.current) return;
-    const pending = readPendingOrder();
-    if (!pending) return;
-    handled.current = true;
-
-    if (returning) {
-      const reservation = createReservation({
-        ...pending,
-        payment: 'online',
-        paid: true,
-        paymentRef: search.get('sessione') ?? undefined,
-      });
-      clearPendingOrder();
-      if (reservation) {
-        navigate(`/prenotazione/${reservation.id}`, { replace: true });
-        return;
-      }
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!date || (delivery && !time)) {
       setError(
-        'Il pagamento è andato a buon fine ma il carrello è vuoto: scrivici o passa in pasticceria con il codice di pagamento.',
+        delivery
+          ? "Scegli il giorno e l'orario di consegna."
+          : 'Scegli il giorno del ritiro.',
       );
       return;
     }
-
-    if (cancelled) {
-      clearPendingOrder();
-      setNotice('Pagamento annullato: il carrello è ancora qui. Puoi riprovare quando vuoi.');
-    }
-  }, [cancelled, createReservation, delivery, navigate, returning, search]);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!date || !time) {
-      setError(`Scegli il giorno e l'orario di ${delivery ? 'consegna' : 'ritiro'}.`);
+    if (!emailLooksRight) {
+      setError('Controlla l’indirizzo email.');
       return;
     }
     if (!canBook) {
@@ -126,32 +92,21 @@ export function Checkout() {
       return;
     }
 
-    setPaying(true);
-    setError('');
-    const result = await startOnlinePayment({
-      lines: lines.map(({ product, qty, packagingId, unitPrice }) => ({
-        name: product.name,
-        qty,
-        price: unitPrice,
-        packaging:
-          product.location === 'vetrina'
-            ? packagingName(state.packaging, packagingId)
-            : undefined,
-      })),
+    const reservation = createReservation({
+      name,
+      phone,
+      email,
+      date,
+      time: delivery ? (time ?? '') : '',
       fulfillment,
-      panettoni,
-      deliveryFee: fee,
-      customer: { name, phone, date, time, address },
-      order: { name, phone, date, time, fulfillment, address, notes, payment: 'online' },
+      address,
+      notes,
     });
-    if (!result.ok) {
-      setPaying(false);
-      setError(
-        result.error === 'not-configured'
-          ? 'Il pagamento online non è ancora attivo. Riprova più tardi o scrivici.'
-          : 'Non riesco ad aprire il pagamento con carta. Riprova tra poco.',
-      );
+    if (!reservation) {
+      setError('Non riesco a salvare la prenotazione: ricarica la pagina e riprova.');
+      return;
     }
+    navigate(`/prenotazione/${reservation.id}`);
   };
 
   if (lines.length === 0) {
@@ -190,8 +145,8 @@ export function Checkout() {
         <h1 className="checkout__title">{delivery ? 'Prenota la consegna' : 'Prenota il ritiro'}</h1>
         <p className="checkout__lede">
           {delivery
-            ? `Scegli giorno e orario della consegna a ${DELIVERY.zone}. Il pagamento è con carta, qui online.`
-            : "Scegli il giorno e l'orario in cui passare in pasticceria. Il pagamento è con carta, qui online."}
+            ? `Scegli giorno e orario della consegna a ${DELIVERY.zone}. Paghi alla consegna.`
+            : 'Scegli il giorno in cui passare in pasticceria: ti aspettiamo negli orari di apertura. Paghi al ritiro.'}
         </p>
       </header>
 
@@ -231,48 +186,50 @@ export function Checkout() {
             </div>
           </section>
 
-          <section className="panel">
-            <header className="panel__head">
-              <span className="panel__step">02</span>
-              <div>
-                <h2>{delivery ? 'Orario di consegna' : 'Orario di ritiro'}</h2>
-                <p>
-                  {date
-                    ? `Disponibilità per ${longDate(date)}`
-                    : 'Seleziona prima un giorno per vedere gli orari.'}
+          {delivery && (
+            <section className="panel">
+              <header className="panel__head">
+                <span className="panel__step">02</span>
+                <div>
+                  <h2>Orario di consegna</h2>
+                  <p>
+                    {date
+                      ? `Disponibilità per ${longDate(date)}`
+                      : 'Seleziona prima un giorno per vedere gli orari.'}
+                  </p>
+                </div>
+              </header>
+
+              {!date && <p className="panel__hint">Nessun giorno selezionato.</p>}
+              {date && slots.length === 0 && (
+                <p className="panel__hint">
+                  Non ci sono più orari disponibili in questa giornata: prova un altro giorno.
                 </p>
-              </div>
-            </header>
-
-            {!date && <p className="panel__hint">Nessun giorno selezionato.</p>}
-            {date && slots.length === 0 && (
-              <p className="panel__hint">
-                Non ci sono più orari disponibili in questa giornata: prova un altro giorno.
-              </p>
-            )}
-            {date && slots.length > 0 && (
-              <div className="slots" role="list">
-                {slots.map((slot) => (
-                  <button
-                    key={slot}
-                    type="button"
-                    role="listitem"
-                    className={`slot ${time === slot ? 'is-selected' : ''}`}
-                    onClick={() => {
-                      setTime(slot);
-                      setError('');
-                    }}
-                  >
-                    {slot}
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
+              )}
+              {date && slots.length > 0 && (
+                <div className="slots" role="list">
+                  {slots.map((slot) => (
+                    <button
+                      key={slot}
+                      type="button"
+                      role="listitem"
+                      className={`slot ${time === slot ? 'is-selected' : ''}`}
+                      onClick={() => {
+                        setTime(slot);
+                        setError('');
+                      }}
+                    >
+                      {slot}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           <section className="panel">
             <header className="panel__head">
-              <span className="panel__step">03</span>
+              <span className="panel__step">{delivery ? '03' : '02'}</span>
               <div>
                 <h2>I tuoi dati</h2>
                 <p>
@@ -312,6 +269,23 @@ export function Checkout() {
                 />
               </label>
             </div>
+
+            <label className="field">
+              <span>Email (facoltativa)</span>
+              <input
+                type="email"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setError('');
+                }}
+                placeholder="Es. marta@email.it"
+                autoComplete="email"
+              />
+              <em className="field-note">
+                La usiamo solo per avvisarti se serve un chiarimento sull'ordine.
+              </em>
+            </label>
 
             {delivery && (
               <div className="field-row field-row--stack">
@@ -392,7 +366,7 @@ export function Checkout() {
           <div className="summary__pickup">
             <span className="summary__pickup-label">{delivery ? 'Consegna' : 'Ritiro'}</span>
             <strong>{date ? longDate(date) : 'Giorno da scegliere'}</strong>
-            <span>{time ? `Ore ${time}` : 'Orario da scegliere'}</span>
+            {delivery && <span>{time ? `Ore ${time}` : 'Orario da scegliere'}</span>}
             {delivery && address.trim() && <span>a {address.trim()}</span>}
           </div>
 
@@ -415,17 +389,13 @@ export function Checkout() {
                 </svg>
               </span>
               <span className="pay__body">
-                <strong>Paga online con carta</strong>
-                <em>Carta, Apple Pay e Google Pay · Stripe</em>
+                <strong>{delivery ? 'Paghi alla consegna' : 'Paghi al ritiro'}</strong>
+                <em>
+                  {delivery ? 'In contanti o con carta, al corriere' : 'In contanti o con carta, in cassa'}
+                </em>
               </span>
             </div>
           </div>
-
-          {notice && (
-            <p className="form-success" role="status">
-              {notice}
-            </p>
-          )}
 
           {error && (
             <p className="form-error" role="alert">
@@ -433,11 +403,11 @@ export function Checkout() {
             </p>
           )}
 
-          <button type="submit" className="btn btn--primary btn--block" disabled={!canBook || paying}>
-            {paying ? 'Apro il pagamento…' : 'Paga online e prenota'}
+          <button type="submit" className="btn btn--primary btn--block" disabled={!canBook}>
+            Conferma la prenotazione
           </button>
           <p className="summary__note">
-            Pagamento sicuro con Stripe · nessun costo di prenotazione
+            Nessun pagamento online · nessun costo di prenotazione
           </p>
           <Link to="/" className="summary__back">
             Aggiungi altri dolci

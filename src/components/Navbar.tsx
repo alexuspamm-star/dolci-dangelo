@@ -346,7 +346,7 @@ export function Navbar() {
                       </svg>
                     </Link>
                     <p className="cart-note">
-                      Paghi online con carta · nessun costo di prenotazione
+                      Paghi al ritiro o alla consegna · nessun costo di prenotazione
                     </p>
                   </div>
                 </>

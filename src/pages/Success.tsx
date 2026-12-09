@@ -63,10 +63,12 @@ export function Success() {
             <dt>{delivery ? 'Consegna' : 'Ritiro'}</dt>
             <dd>{longDate(reservation.date)}</dd>
           </div>
-          <div>
-            <dt>Ora</dt>
-            <dd>{reservation.time}</dd>
-          </div>
+          {reservation.time && (
+            <div>
+              <dt>Ora</dt>
+              <dd>{reservation.time}</dd>
+            </div>
+          )}
           <div>
             <dt>Telefono</dt>
             <dd>{reservation.phone}</dd>
@@ -99,11 +101,9 @@ export function Success() {
         )}
 
         <p className="confirm__payment">
-          {reservation.paid
-            ? 'Pagato online con carta'
-            : delivery
-              ? `Pagamento alla consegna · ${money(reservation.total)}`
-              : `Pagamento al ritiro in pasticceria · ${money(reservation.total)}`}
+          {delivery
+            ? `Pagamento alla consegna · ${money(reservation.total)}`
+            : `Pagamento al ritiro in pasticceria · ${money(reservation.total)}`}
         </p>
 
         <ul className="confirm__items">

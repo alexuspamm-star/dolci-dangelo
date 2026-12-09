@@ -118,9 +118,16 @@ export const hoursSummary = (hours: WeekHours) =>
 
 /** Build a calendar file (ICS) so the booking opens in the phone's calendar app. */
 export const buildCalendarFile = (reservation: Reservation, shopName: string, address: string) => {
-  const start = new Date(`${reservation.date}T${reservation.time}:00`);
-  const end = new Date(start.getTime() + 30 * 60 * 1000);
+  // Senza ora (ritiro) l'evento occupa tutta la giornata.
+  const day = new Date(`${reservation.date}T12:00:00`);
+  const start = reservation.time ? new Date(`${reservation.date}T${reservation.time}:00`) : day;
+  const end = reservation.time ? new Date(start.getTime() + 30 * 60 * 1000) : new Date(day.getTime() + 24 * 60 * 60 * 1000);
   const stamp = (d: Date) => `${d.toISOString().replace(/[-:]/g, '').split('.')[0]}Z`;
+  const dayStamp = (d: Date) =>
+    `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const when = reservation.time
+    ? [`DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`]
+    : [`DTSTART;VALUE=DATE:${dayStamp(start)}`, `DTEND;VALUE=DATE:${dayStamp(end)}`];
   const escape = (value: string) => value.replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
   const description = [
     `Prenotazione ${reservation.code}`,
@@ -137,8 +144,7 @@ export const buildCalendarFile = (reservation: Reservation, shopName: string, ad
     'BEGIN:VEVENT',
     `UID:${reservation.id}@dolcidangelo.it`,
     `DTSTAMP:${stamp(new Date())}`,
-    `DTSTART:${stamp(start)}`,
-    `DTEND:${stamp(end)}`,
+    ...when,
     `SUMMARY:${escape(`Prenotazione ${shopName}`)}`,
     `DESCRIPTION:${escape(description)}`,
     `LOCATION:${escape(address)}`,

@@ -3,9 +3,6 @@ export type Location = 'bancone' | 'freezer' | 'vetrina';
 /** Ritiro in pasticceria o consegna a domicilio. */
 export type Fulfillment = 'pickup' | 'delivery';
 
-/** Pagamento in pasticceria/alla consegna oppure online con Stripe. */
-export type PaymentMethod = 'store' | 'online';
-
 export interface Product {
   id: string;
   name: string;
@@ -51,7 +48,10 @@ export interface Reservation {
   code: string;
   name: string;
   phone: string;
+  /** Email del cliente, se l'ha lasciata. */
+  email: string;
   date: string;
+  /** Ora dell'appuntamento. Vuota per il ritiro: si passa in giornata. */
   time: string;
   items: ReservationItem[];
   fulfillment: Fulfillment;
@@ -59,9 +59,6 @@ export interface Reservation {
   notes: string;
   deliveryFee: number;
   total: number;
-  payment: PaymentMethod;
-  paid: boolean;
-  paymentRef?: string;
   createdAt: string;
   collected: boolean;
 }
@@ -101,8 +98,6 @@ export interface Contacts {
 
 export interface Account {
   displayName: string;
-  username: string;
-  password: string;
   avatar: string | null;
 }
 

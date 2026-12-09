@@ -5,16 +5,19 @@ import { useShop } from '../store/ShopContext';
 export function Login() {
   const { state, login } = useShop();
   const navigate = useNavigate();
-  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [checking, setChecking] = useState(false);
 
   if (state.loggedIn) return <Navigate to="/dashboard" replace />;
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!login(username, password)) {
-      setError('Credenziali non corrette. Controlla utente e password.');
+    setChecking(true);
+    const ok = await login(password);
+    setChecking(false);
+    if (!ok) {
+      setError('Password non corretta. Riprova.');
       return;
     }
     navigate('/dashboard');
@@ -48,20 +51,6 @@ export function Login() {
 
           <form onSubmit={submit} className="auth__form">
             <label className="field">
-              <span>Nome utente</span>
-              <input
-                type="text"
-                value={username}
-                onChange={(event) => {
-                  setUsername(event.target.value);
-                  setError('');
-                }}
-                autoComplete="username"
-                placeholder="titolare"
-                required
-              />
-            </label>
-            <label className="field">
               <span>Password</span>
               <input
                 type="password"
@@ -82,8 +71,8 @@ export function Login() {
               </p>
             )}
 
-            <button type="submit" className="btn btn--primary btn--block">
-              Entra nella dashboard
+            <button type="submit" className="btn btn--primary btn--block" disabled={checking}>
+              {checking ? 'Controllo…' : 'Entra nella dashboard'}
             </button>
           </form>
 
@@ -93,21 +82,13 @@ export function Login() {
                 🔑
               </span>
               <div>
-                <h2>Credenziali di primo accesso</h2>
-                <p>Da cambiare al primo ingresso in “Gestione account”.</p>
+                <h2>La password la decide il server</h2>
+                <p>È la variabile ADMIN_PASSWORD del sito.</p>
               </div>
             </div>
-            <div className="auth__cred">
-              <span>Nome utente</span>
-              <code>titolare</code>
-            </div>
-            <div className="auth__cred">
-              <span>Password</span>
-              <code>DolciAngelo2026!</code>
-            </div>
             <p className="auth__hint-note">
-              Se la password è già stata modificata, usa quella nuova: le credenziali aggiornate sono
-              quelle salvate in Gestione account.
+              Sul sito pubblicato entra solo la password impostata sul server: la stessa che
+              protegge l'email delle notifiche. In anteprima vale <code>DolciAngelo2026!</code>.
             </p>
           </div>
 

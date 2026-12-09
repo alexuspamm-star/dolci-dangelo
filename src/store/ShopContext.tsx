@@ -16,7 +16,6 @@ import type {
   DayHours,
   Fulfillment,
   Packaging,
-  PaymentMethod,
   Product,
   Reservation,
   Review,
@@ -27,6 +26,8 @@ import { cartLineId, priceWithPackaging, seedPackaging } from '../data/packaging
 import { deliveryFeeFor, panettoniIn } from '../data/delivery';
 import { todayISO } from '../utils';
 import { defaultHours } from '../components/Reviews';
+import { notifyReservation } from '../notifications';
+import { serverLogin, serverLogout } from '../admin';
 
 const STORAGE_KEY = 'dolci-dangelo:v4';
 
@@ -35,8 +36,6 @@ export const STORAGE_FULL_MESSAGE =
 
 const defaultAccount: Account = {
   displayName: 'Angelo',
-  username: 'titolare',
-  password: 'DolciAngelo2026!',
   avatar: null,
 };
 
@@ -193,14 +192,12 @@ interface ShopContextValue {
   createReservation: (input: {
     name: string;
     phone: string;
+    email?: string;
     date: string;
-    time: string;
+    time?: string;
     fulfillment: Fulfillment;
     address?: string;
     notes?: string;
-    payment: PaymentMethod;
-    paid?: boolean;
-    paymentRef?: string;
   }) => Reservation | null;
   toggleCollected: (id: string) => void;
   deleteReservation: (id: string) => void;
@@ -211,7 +208,8 @@ interface ShopContextValue {
   deleteReview: (id: string) => void;
   saveContacts: (contacts: Contacts) => void;
   saveAccount: (account: Account) => void;
-  login: (username: string, password: string) => boolean;
+  /** Apre la sessione sul server: decide lui, con ADMIN_PASSWORD. */
+  login: (password: string) => Promise<boolean>;
   logout: () => void;
 }
 
@@ -417,14 +415,12 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     (input: {
       name: string;
       phone: string;
+      email?: string;
       date: string;
-      time: string;
+      time?: string;
       fulfillment: Fulfillment;
       address?: string;
       notes?: string;
-      payment: PaymentMethod;
-      paid?: boolean;
-      paymentRef?: string;
     }) => {
       if (cartLines.length === 0) return null;
       const items = cartLines.map(({ product, qty, packagingId, unitPrice }) => ({
@@ -444,17 +440,15 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         code: makeCode(),
         name: input.name.trim(),
         phone: input.phone.trim(),
+        email: input.email?.trim() ?? '',
         date: input.date,
-        time: input.time,
+        time: input.time ?? '',
         items,
         fulfillment: input.fulfillment,
         address: input.address?.trim() ?? '',
         notes: input.notes?.trim() ?? '',
         deliveryFee,
         total: subtotal + deliveryFee,
-        payment: input.payment,
-        paid: input.paid ?? false,
-        paymentRef: input.paymentRef,
         createdAt: new Date().toISOString(),
         collected: false,
       };
@@ -463,6 +457,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         reservations: [reservation, ...prev.reservations],
         cart: [],
       }));
+      void notifyReservation(reservation);
       return reservation;
     },
     [cartLines, state.packaging],
@@ -517,18 +512,16 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, account }));
   }, []);
 
-  const login = useCallback(
-    (username: string, password: string) => {
-      const ok =
-        username.trim().toLowerCase() === state.account.username.toLowerCase() &&
-        password === state.account.password;
-      if (ok) setState((prev) => ({ ...prev, loggedIn: true }));
-      return ok;
-    },
-    [state.account.username, state.account.password],
-  );
+  const login = useCallback(async (password: string) => {
+    if (!(await serverLogin(password))) return false;
+    setState((prev) => ({ ...prev, loggedIn: true }));
+    return true;
+  }, []);
 
-  const logout = useCallback(() => setState((prev) => ({ ...prev, loggedIn: false })), []);
+  const logout = useCallback(() => {
+    void serverLogout();
+    setState((prev) => ({ ...prev, loggedIn: false }));
+  }, []);
 
   const cartCount = cartLines.reduce((sum, line) => sum + line.qty, 0);
   const cartTotal = cartLines.reduce((sum, line) => sum + line.qty * line.unitPrice, 0);

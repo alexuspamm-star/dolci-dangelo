@@ -14,7 +14,7 @@ import './NicheShowcase.css';
  * sopra la vetrina, con quantità e frecce per passare da un panettone all'altro.
  */
 
-/** Massimo per singolo panettone: lo stesso tetto che applica la function Stripe. */
+/** Massimo per singolo panettone: lo stesso tetto che applica la function dell'email. */
 const MAX_QTY = 20;
 
 const Star = () => (

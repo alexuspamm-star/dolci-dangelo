@@ -1,10 +1,11 @@
-import { useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { useShop } from '../store/ShopContext';
 import { Stars } from '../components/Stars';
 import { longDate, money, todayISO, WEEKDAYS, hoursSummary } from '../utils';
 import type { DayHours, HoursWindow, Location, Packaging, Product, Reservation } from '../types';
 import { buildVariants, readPhotoFile, type PhotoVariant } from '../imageVariants';
+import { loadNotifyEmail, saveNotifyEmail as saveNotifyEmailOnServer } from '../admin';
 
 const NAV_ITEMS = [
   { path: '', label: 'Prenotazioni', icon: 'calendar', end: true },
@@ -206,21 +207,21 @@ function BookingCard({ reservation }: { reservation: Reservation }) {
   return (
     <article className={`booking ${reservation.collected ? 'is-collected' : ''}`}>
       <div className="booking__time">
-        <strong>{reservation.time}</strong>
+        <strong>{reservation.time || '—'}</strong>
         <span>{reservation.code}</span>
       </div>
       <div className="booking__main">
         <div className="booking__who">
           <strong>{reservation.name}</strong>
           <a href={`tel:${reservation.phone.replace(/\s/g, '')}`}>{reservation.phone}</a>
+          {reservation.email && <a href={`mailto:${reservation.email}`}>{reservation.email}</a>}
         </div>
         <p
           className={`booking__mode ${
             reservation.fulfillment === 'delivery' ? 'is-delivery' : ''
           }`}
         >
-          {reservation.fulfillment === 'delivery' ? 'Consegna' : 'Ritiro'} ·{' '}
-          {reservation.paid ? 'pagato online' : 'da incassare'}
+          {reservation.fulfillment === 'delivery' ? 'Consegna' : 'Ritiro'} · da incassare
         </p>
         {reservation.fulfillment === 'delivery' && reservation.address && (
           <p className="booking__address">
@@ -618,10 +619,63 @@ function ReviewsAdmin() {
   );
 }
 
+/** Messaggio in chiaro per un errore di /api/settings. */
+const notifyProblem = (error: string, action: 'read' | 'save') => {
+  if (error === 'unauthorized') return 'Sessione scaduta: esci e rientra nella dashboard.';
+  if (error === 'admin_not_configured') {
+    return 'Sul server manca ADMIN_PASSWORD: l’indirizzo non si può cambiare.';
+  }
+  if (error === 'store_not_configured') {
+    return 'Sul server manca lo store condiviso: l’indirizzo non si può salvare.';
+  }
+  if (error === 'bad_email') return 'Indirizzo non valido: controlla e riprova.';
+  return action === 'read'
+    ? 'Non riesco a leggere l’indirizzo salvato sul server.'
+    : 'Salvataggio non riuscito: riprova tra poco.';
+};
+
 function ContactsAdmin() {
   const { state, saveContacts } = useShop();
   const [draft, setDraft] = useState(state.contacts);
   const [saved, setSaved] = useState(false);
+
+  // L'indirizzo degli avvisi vive sul server, protetto dalla sessione del
+  // titolare: qui si legge e si modifica.
+  const [notifyEmail, setNotifyEmail] = useState('');
+  const [notifyStatus, setNotifyStatus] = useState<'loading' | 'idle' | 'saving' | 'saved' | 'error'>(
+    'loading',
+  );
+  const [notifyError, setNotifyError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    void loadNotifyEmail().then((result) => {
+      if (!alive) return;
+      if (!result.ok) {
+        setNotifyStatus('error');
+        setNotifyError(notifyProblem(result.error, 'read'));
+        return;
+      }
+      setNotifyEmail(result.notifyEmail);
+      setNotifyStatus('idle');
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const saveNotifyEmail = async () => {
+    setNotifyStatus('saving');
+    setNotifyError('');
+    const result = await saveNotifyEmailOnServer(notifyEmail.trim());
+    if (!result.ok) {
+      setNotifyStatus('error');
+      setNotifyError(notifyProblem(result.error, 'save'));
+      return;
+    }
+    setNotifyEmail(result.notifyEmail);
+    setNotifyStatus('saved');
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -634,7 +688,7 @@ function ContactsAdmin() {
       <SectionHead
         kicker="Contatti"
         title="Come ti trovano i clienti"
-        text="Questi dati compaiono nel footer del sito e nella sezione contatti della home."
+        text="Questi dati compaiono nel footer del sito e nella sezione contatti della home. Da qui scegli anche l'email che riceve l'avviso di ogni prenotazione."
       />
 
       <form className="account-form" onSubmit={submit}>
@@ -697,6 +751,58 @@ function ContactsAdmin() {
             )}
           </div>
         </section>
+
+        <section className="dash-section">
+          <div className="dash-section__head">
+            <h2 className="dash-section__title">Notifiche prenotazioni</h2>
+            {notifyStatus === 'loading' && <span className="dash-section__note">Carico…</span>}
+          </div>
+
+          <label className="field">
+            <span>Email da avvisare</span>
+            <input
+              type="email"
+              value={notifyEmail}
+              onChange={(event) => {
+                setNotifyEmail(event.target.value);
+                setNotifyStatus('idle');
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                void saveNotifyEmail();
+              }}
+              placeholder="tu@dolcidangelo.it"
+              disabled={notifyStatus === 'loading'}
+            />
+            <em className="field-note">
+              A ogni nuova prenotazione arriva qui il riepilogo con nome, telefono, dolci e
+              orario. L'indirizzo è salvato sul server e vale per tutti i visitatori: se lo
+              lasci vuoto non parte nessun avviso.
+            </em>
+          </label>
+
+          <div className="form-footer">
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => void saveNotifyEmail()}
+              disabled={notifyStatus === 'loading' || notifyStatus === 'saving'}
+            >
+              {notifyStatus === 'saving' ? 'Salvo…' : 'Salva email'}
+            </button>
+            {notifyStatus === 'saved' && (
+              <span className="form-success" role="status">
+                Email aggiornata.
+              </span>
+            )}
+            {notifyStatus === 'error' && (
+              <span className="form-error" role="status">
+                {notifyError}
+              </span>
+            )}
+          </div>
+        </section>
       </form>
     </>
   );
@@ -706,10 +812,7 @@ function AccountAdmin() {
   const { state, saveAccount } = useShop();
   const account = state.account;
   const [displayName, setDisplayName] = useState(account.displayName);
-  const [username, setUsername] = useState(account.username);
   const [avatar, setAvatar] = useState<string | null>(account.avatar);
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
 
@@ -732,32 +835,13 @@ function AccountAdmin() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setSaved('');
-    if (!displayName.trim() || !username.trim()) {
-      setError('Nome e nome utente sono obbligatori.');
+    if (!displayName.trim()) {
+      setError('Il nome è obbligatorio.');
       return;
     }
-    if (password && password.length < 6) {
-      setError('La nuova password deve avere almeno 6 caratteri.');
-      return;
-    }
-    if (password && password !== confirm) {
-      setError('Le due password non coincidono.');
-      return;
-    }
-    saveAccount({
-      displayName: displayName.trim(),
-      username: username.trim(),
-      password: password || account.password,
-      avatar,
-    });
-    setPassword('');
-    setConfirm('');
+    saveAccount({ displayName: displayName.trim(), avatar });
     setError('');
-    setSaved(
-      password
-        ? 'Account aggiornato. Al prossimo accesso usa la nuova password.'
-        : 'Account aggiornato.',
-    );
+    setSaved('Account aggiornato.');
   };
 
   return (
@@ -765,7 +849,7 @@ function AccountAdmin() {
       <SectionHead
         kicker="Account"
         title="Gestione account"
-        text="Immagine profilo, nome utente e password di accesso alla dashboard."
+        text="Immagine profilo e nome del titolare."
       />
 
       <form className="account-form" onSubmit={submit}>
@@ -793,66 +877,27 @@ function AccountAdmin() {
             </div>
           </div>
 
-          <div className="field-row">
-            <label className="field">
-              <span>Nome visualizzato</span>
-              <input
-                type="text"
-                value={displayName}
-                onChange={(event) => {
-                  setDisplayName(event.target.value);
-                  setSaved('');
-                }}
-              />
-            </label>
-            <label className="field">
-              <span>Nome utente</span>
-              <input
-                type="text"
-                value={username}
-                onChange={(event) => {
-                  setUsername(event.target.value);
-                  setSaved('');
-                }}
-                autoComplete="username"
-              />
-            </label>
-          </div>
+          <label className="field">
+            <span>Nome visualizzato</span>
+            <input
+              type="text"
+              value={displayName}
+              onChange={(event) => {
+                setDisplayName(event.target.value);
+                setSaved('');
+              }}
+            />
+          </label>
         </section>
 
         <section className="dash-section">
           <div className="dash-section__head">
-            <h2 className="dash-section__title">Cambia password</h2>
-            <span className="dash-section__note">Lascia vuoto per mantenerla</span>
+            <h2 className="dash-section__title">Accesso</h2>
           </div>
-          <div className="field-row">
-            <label className="field">
-              <span>Nuova password</span>
-              <input
-                type="password"
-                value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                  setSaved('');
-                }}
-                autoComplete="new-password"
-                placeholder="Almeno 6 caratteri"
-              />
-            </label>
-            <label className="field">
-              <span>Conferma password</span>
-              <input
-                type="password"
-                value={confirm}
-                onChange={(event) => {
-                  setConfirm(event.target.value);
-                  setSaved('');
-                }}
-                autoComplete="new-password"
-                placeholder="Ripeti la password"
-              />
-            </label>
-          </div>
+          <p className="field-note field-note--block">
+            La password della dashboard è la variabile ADMIN_PASSWORD impostata sul server: da qui
+            non si cambia, così chi conosce il sito non può prendere il controllo degli avvisi.
+          </p>
 
           {error && (
             <p className="form-error" role="alert">
@@ -871,8 +916,8 @@ function AccountAdmin() {
             )}
           </div>
           <p className="field-note field-note--block">
-            Le credenziali vengono salvate in questo browser: è una demo senza server. Per un uso
-            reale serve un backend con autenticazione.
+            Nome e immagine restano in questo browser. L'accesso e l'email delle notifiche passano
+            invece dal server.
           </p>
         </section>
       </form>
