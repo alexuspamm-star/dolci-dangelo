@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { useShop } from '../store/ShopContext';
+import { useShop, useText } from '../store/ShopContext';
 import { Stars } from './Stars';
 import { longDate, todayISO } from '../utils';
 import type { WeekHours } from '../types';
 
 export function Reviews() {
   const { state, addReview } = useShop();
+  const t = useText();
   const [author, setAuthor] = useState('');
   const [rating, setRating] = useState(5);
   const [text, setText] = useState('');
@@ -35,8 +36,8 @@ export function Reviews() {
     <section className="reviews" id="recensioni">
       <div className="section-head">
         <div>
-          <p className="kicker">Recensioni</p>
-          <h2 className="section-title">Le parole dei nostri clienti</h2>
+          <p className="kicker">{t('reviews.kicker')}</p>
+          <h2 className="section-title">{t('reviews.title')}</h2>
         </div>
         <div className="reviews__score">
           <strong>{average ? average.toFixed(1).replace('.', ',') : '—'}</strong>
@@ -68,10 +69,8 @@ export function Reviews() {
         </div>
 
         <form className="review-form" onSubmit={submit}>
-          <h3>Lascia una recensione</h3>
-          <p className="review-form__lede">
-            Raccontaci com'è andata: il tuo parere aiuta la pasticceria a migliorare.
-          </p>
+          <h3>{t('reviews.formTitle')}</h3>
+          <p className="review-form__lede">{t('reviews.formLede')}</p>
 
           <label className="field">
             <span>Il tuo nome</span>
@@ -116,7 +115,7 @@ export function Reviews() {
           </label>
 
           <button type="submit" className="btn btn--primary btn--block">
-            Pubblica recensione
+            {t('reviews.submit')}
           </button>
           {sent && (
             <p className="form-success" role="status">

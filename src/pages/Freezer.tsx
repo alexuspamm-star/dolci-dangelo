@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useShop } from '../store/ShopContext';
+import { useShop, useText } from '../store/ShopContext';
 import { ProductModal } from '../components/ProductModal';
 import { money } from '../utils';
 import type { Product } from '../types';
@@ -22,6 +22,7 @@ const SHELF_SIZE = 2;
 
 export function Freezer() {
   const { products } = useShop();
+  const t = useText();
   const [selected, setSelected] = useState<Product | null>(null);
   const freezerProducts = products.filter((product) => product.location === 'freezer');
 
@@ -39,11 +40,11 @@ export function Freezer() {
 
         <header className="shop-head">
           <div>
-            <h1>Il frigo</h1>
-            <p>Torte intere e dolci al cucchiaio. Tocca un ripiano per scegliere.</p>
+            <h1>{t('frigo.title')}</h1>
+            <p>{t('frigo.text')}</p>
           </div>
           <Link to="/bancone" className="btn btn--outline btn--sm">
-            Vai al banco <Arrow />
+            {t('frigo.other')} <Arrow />
           </Link>
         </header>
 

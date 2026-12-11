@@ -68,8 +68,12 @@ const readReservation = (input) => {
   const phone = clean(input.phone, 40);
   const rawEmail = clean(input.email, 160);
   const email = EMAIL_RE.test(rawEmail) ? rawEmail : '';
-  // Solo prenotazioni con la forma che produce il checkout: si ritira in
-  // pasticceria, in giornata, senza orario di consegna né indirizzo.
+  // Consegna a casa solo se il cliente lascia un indirizzo: altrimenti è
+  // una prenotazione inventata.
+  const fulfillment = input.fulfillment === 'delivery' ? 'delivery' : 'pickup';
+  const address = clean(input.address, 200);
+  if (fulfillment === 'delivery' && address.length < 5) return null;
+  // Solo prenotazioni con la forma che produce il checkout.
   if (!ID_RE.test(id) || !CODE_RE.test(code) || !DATE_RE.test(date)) return null;
   if (time && !TIME_RE.test(time)) return null;
   if (name.length < 2 || phone.replace(/\D/g, '').length < 6) return null;
@@ -87,8 +91,12 @@ const readReservation = (input) => {
 
   const total = Math.max(0, Number(input.total) || 0);
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-  // Il totale deve tornare con le righe: un corpo inventato non passa.
-  if (Math.abs(total - subtotal) > 0.05) return null;
+  const deliveryFee =
+    fulfillment === 'delivery'
+      ? Math.min(50, Math.max(0, Math.round((Number(input.deliveryFee) || 0) * 100) / 100))
+      : 0;
+  // Il totale deve tornare con righe più spedizione: un corpo inventato non passa.
+  if (Math.abs(total - (subtotal + deliveryFee)) > 0.05) return null;
 
   return {
     id,
@@ -98,6 +106,9 @@ const readReservation = (input) => {
     email,
     date,
     time,
+    fulfillment,
+    address: fulfillment === 'delivery' ? address : '',
+    deliveryFee,
     notes: clean(input.notes, 400),
     total,
     items,
@@ -105,10 +116,129 @@ const readReservation = (input) => {
   };
 };
 
+/* ------------------------------------------- email di conferma al cliente */
+
+const euroFmt = (value) => euro.format(value);
+
+/** Oggetto, HTML e testo della conferma che riceve chi ha prenotato. */
+const customerMail = (reservation, from) => {
+  const rows = reservation.items
+    .map(
+      (item) => `<tr>
+        <td style="padding:9px 0;border-bottom:1px solid #ece6da;color:#1b2b26;font-size:14px">
+          ${item.qty}× ${escapeHtml(item.name)}${
+            item.packaging ? ` <span style="color:#7a7367">· ${escapeHtml(item.packaging)}</span>` : ''
+          }
+        </td>
+        <td align="right" style="padding:9px 0;border-bottom:1px solid #ece6da;color:#1b2b26;font-size:14px;white-space:nowrap">
+          ${euroFmt(item.price * item.qty)}
+        </td>
+      </tr>`,
+    )
+    .join('');
+
+  const when = [reservation.dateLabel, reservation.time ? `ore ${reservation.time}` : '']
+    .filter(Boolean)
+    .join(' · ');
+  const delivery = reservation.fulfillment === 'delivery';
+  const shop = clean(from.replace(/^.*<|>.*$/g, ''), 160);
+
+  const html = `<div style="background:#f7f3ea;padding:28px 16px;font-family:Georgia,'Times New Roman',serif">
+    <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #ece6da;border-radius:14px;padding:28px">
+      <p style="margin:0 0 6px;font-family:Helvetica,Arial,sans-serif;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#b9975b">
+        Prenotazione confermata
+      </p>
+      <h1 style="margin:0 0 6px;font-size:24px;font-weight:500;color:#0c322b">Grazie ${escapeHtml(
+        reservation.name,
+      )}!</h1>
+      <p style="margin:0 0 20px;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#7a7367">
+        Abbiamo ricevuto la tua prenotazione. Il codice è
+        <strong style="color:#0c322b">${escapeHtml(reservation.code)}</strong>: conservalo.
+      </p>
+
+      <p style="margin:0 0 18px;padding:14px 16px;background:#f7f3ea;border-radius:10px;font-family:Helvetica,Arial,sans-serif;font-size:14px;color:#1b2b26">
+        <strong>${delivery ? 'Consegna a casa' : 'Ritiro in negozio'}</strong><br>
+        ${escapeHtml(when)}
+        ${
+          delivery && reservation.address
+            ? `<br><span style="color:#7a7367">${escapeHtml(reservation.address)}</span>`
+            : ''
+        }
+      </p>
+
+      <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">
+        ${rows}
+        ${
+          reservation.deliveryFee > 0
+            ? `<tr>
+                <td style="padding:9px 0;border-bottom:1px solid #ece6da;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#7a7367">Spedizione</td>
+                <td align="right" style="padding:9px 0;border-bottom:1px solid #ece6da;font-size:14px;color:#1b2b26;white-space:nowrap">${euroFmt(
+                  reservation.deliveryFee,
+                )}</td>
+              </tr>`
+            : ''
+        }
+        <tr>
+          <td style="padding:12px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#7a7367">Totale</td>
+          <td align="right" style="padding:12px 0 0;font-size:18px;color:#0c322b">${euroFmt(
+            reservation.total,
+          )}</td>
+        </tr>
+      </table>
+
+      <p style="margin:16px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#a4551f">
+        Paghi ${delivery ? 'alla consegna' : 'al ritiro'}, in negozio. Non serve pagare online.
+      </p>
+
+      ${
+        reservation.notes
+          ? `<p style="margin:14px 0 0;padding-top:14px;border-top:1px dashed #ece6da;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#7a7367">
+              <strong style="color:#1b2b26">Le tue note:</strong> ${escapeHtml(reservation.notes)}
+            </p>`
+          : ''
+      }
+
+      <p style="margin:18px 0 0;padding-top:14px;border-top:1px dashed #ece6da;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#7a7367">
+        Per modificare o annullare, rispondi a questa email${shop ? ` (${escapeHtml(shop)})` : ''}.
+      </p>
+    </div>
+  </div>`;
+
+  const text = [
+    `Grazie ${reservation.name}, la tua prenotazione è confermata.`,
+    '',
+    `Codice: ${reservation.code}`,
+    `${delivery ? 'Consegna a casa' : 'Ritiro in negozio'}: ${when}`,
+    delivery && reservation.address ? `Indirizzo: ${reservation.address}` : '',
+    '',
+    ...reservation.items.map(
+      (item) =>
+        `${item.qty}× ${item.name}${item.packaging ? ` · ${item.packaging}` : ''} — ${euroFmt(
+          item.price * item.qty,
+        )}`,
+    ),
+    reservation.deliveryFee > 0 ? `Spedizione: ${euroFmt(reservation.deliveryFee)}` : '',
+    `Totale: ${euroFmt(reservation.total)}`,
+    `Paghi ${delivery ? 'alla consegna' : 'al ritiro'}, in negozio. Non serve pagare online.`,
+    reservation.notes ? `Le tue note: ${reservation.notes}` : '',
+    '',
+    'Per modificare o annullare, rispondi a questa email.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return {
+    subject: `Prenotazione confermata · ${reservation.code} · Dolci D'Angelo`,
+    html,
+    text,
+  };
+};
+
 /* ------------------------------------------------------- protezione spam */
 
 const WINDOW_MS = 10 * 60 * 1000;
-const LIMIT_PER_WINDOW = 30;
+// Ogni prenotazione ora manda due email: il tetto per IP scende.
+const LIMIT_PER_WINDOW = 15;
 const SENT_TTL_MS = 24 * 60 * 60 * 1000;
 
 /** Invii per IP nella finestra corrente. */
@@ -212,7 +342,13 @@ export default async function handler(req, res) {
       </p>
 
       <p style="margin:0 0 18px;padding:14px 16px;background:#f7f3ea;border-radius:10px;font-family:Helvetica,Arial,sans-serif;font-size:14px;color:#1b2b26">
-        <strong>Ritiro</strong> ${escapeHtml(reservation.dateLabel)}
+        <strong>${reservation.fulfillment === 'delivery' ? 'Consegna' : 'Ritiro'}</strong>
+        ${escapeHtml(reservation.dateLabel)}
+        ${
+          reservation.fulfillment === 'delivery'
+            ? `<br><span style="color:#7a7367">${escapeHtml(reservation.address)}</span>`
+            : ''
+        }
       </p>
 
       <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">
@@ -226,7 +362,7 @@ export default async function handler(req, res) {
       </table>
 
       <p style="margin:16px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#a4551f">
-        Da incassare al ritiro
+        Da incassare ${reservation.fulfillment === 'delivery' ? 'alla consegna' : 'al ritiro'}
       </p>
 
       ${
@@ -245,7 +381,10 @@ export default async function handler(req, res) {
     `Cliente: ${reservation.name}`,
     `Telefono: ${reservation.phone}`,
     reservation.email ? `Email: ${reservation.email}` : '',
-    `Ritiro: ${reservation.dateLabel}`,
+    `${reservation.fulfillment === 'delivery' ? 'Consegna' : 'Ritiro'}: ${
+      reservation.dateLabel
+    }`,
+    reservation.address ? `Indirizzo: ${reservation.address}` : '',
     '',
     ...reservation.items.map(
       (item) =>
@@ -253,8 +392,11 @@ export default async function handler(req, res) {
           item.price * item.qty,
         )}`,
     ),
+    reservation.deliveryFee > 0
+      ? `Spedizione: ${euro.format(reservation.deliveryFee)}`
+      : '',
     `Totale: ${euro.format(reservation.total)}`,
-    'Da incassare al ritiro',
+    reservation.fulfillment === 'delivery' ? 'Da incassare alla consegna' : 'Da incassare al ritiro',
     reservation.notes ? `Note: ${reservation.notes}` : '',
   ]
     .filter(Boolean)
@@ -287,7 +429,40 @@ export default async function handler(req, res) {
 
     // Segnata solo dopo l'invio riuscito: un errore può essere ritentato.
     sent.set(reservation.id, Date.now());
-    return res.status(200).json({ ok: true });
+
+    // Conferma al cliente, se ha lasciato un indirizzo. Se questa mail non
+    // parte, il titolare è già avvisato: la prenotazione resta valida.
+    let customer = reservation.email ? 'failed' : 'skipped';
+    if (reservation.email) {
+      const mail = customerMail(reservation, from);
+      try {
+        const reply = await fetch(RESEND_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${key}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from,
+            to: [reservation.email],
+            reply_to: to,
+            subject: mail.subject,
+            html: mail.html,
+            text: mail.text,
+          }),
+        });
+        if (reply.ok) {
+          customer = 'sent';
+        } else {
+          const detail = await reply.json().catch(() => null);
+          console.error('resend customer error', reply.status, detail?.message);
+        }
+      } catch (error) {
+        console.error('resend customer unreachable', error);
+      }
+    }
+
+    return res.status(200).json({ ok: true, customer });
   } catch (error) {
     console.error('resend unreachable', error);
     return res.status(502).json({ error: 'mail_unreachable' });

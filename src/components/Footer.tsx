@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom';
-import { useShop } from '../store/ShopContext';
+import { useShop, useText } from '../store/ShopContext';
 import { hoursSummary } from '../utils';
 
 export function Footer() {
   const { state } = useShop();
+  const t = useText();
   const days = hoursSummary(state.hours);
 
   return (
@@ -11,21 +12,18 @@ export function Footer() {
       <div className="footer__inner">
         <div className="footer__brand">
           <img src="/images/logo-wordmark.png" alt="Dolci D'Angelo" className="footer__logo" />
-          <p>
-            Pasticceria artigianale a Sulmona. Panettoni e dolci del laboratorio, da prenotare online e
-            ritirare in negozio.
-          </p>
+          <p>{t('footer.text')}</p>
         </div>
 
         <div className="footer__col">
-          <h3>Naviga</h3>
+          <h3>{t('footer.nav')}</h3>
           <Link to="/">La vetrina di Natale</Link>
           <Link to="/pasticceria">La pasticceria</Link>
           <Link to="/checkout">Il tuo carrello</Link>
         </div>
 
         <div className="footer__col footer__col--hours">
-          <h3>Orari</h3>
+          <h3>{t('footer.hours')}</h3>
           <ul>
             {days.map((day) => (
               <li key={day.day}>
@@ -41,7 +39,7 @@ export function Footer() {
         </div>
 
         <div className="footer__col">
-          <h3>Contatti</h3>
+          <h3>{t('footer.contacts')}</h3>
           <a href={`tel:${state.contacts.phone.replace(/\s/g, '')}`}>{state.contacts.phone}</a>
           <span>{state.contacts.address}</span>
           <a
@@ -56,7 +54,7 @@ export function Footer() {
 
       <div className="footer__bottom">
         <span>© {new Date().getFullYear()} Dolci D'Angelo · Sulmona (AQ)</span>
-        <span>Prenotazioni online · ritiro in pasticceria</span>
+        <span>{t('footer.bottom')}</span>
       </div>
     </footer>
   );

@@ -1907,6 +1907,129 @@ ul {
   flex-wrap: wrap;
 }
 
+/* ============================================== checkout: ritiro o consegna */
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.mode {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.mode:hover {
+  border-color: var(--mint);
+  background: #f5fcfb;
+}
+
+.mode strong {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.mode span {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+}
+
+.mode.is-selected {
+  background: linear-gradient(160deg, #143c3a, #0d5f5b);
+  border-color: transparent;
+  color: #fff;
+}
+
+.mode.is-selected span {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.modes__address {
+  margin-top: 16px;
+}
+
+@media (max-width: 520px) {
+  .modes {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================== dashboard: opzioni del sito */
+.option-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.option-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.option-row__main strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.option-row__main span {
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  max-width: 52ch;
+}
+
+.option-row__fee {
+  width: 150px;
+  margin-top: 4px;
+}
+
+/* Testi modificabili: gli a capo scritti in dashboard restano a capo. */
+.home-hero__title,
+.story__body {
+  white-space: pre-line;
+}
+
+.text-fields {
+  display: grid;
+  gap: 16px;
+}
+
+.text-field__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 14px;
+}
+
+.text-field__foot code,
+.field-note code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  background: var(--cream);
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+
+.booking__mode.is-delivery {
+  background: #f6efe2;
+  color: #8a6428;
+}
+
 /* ============================================================ confirmation */
 .confirm {
   padding: 52px 28px 96px;

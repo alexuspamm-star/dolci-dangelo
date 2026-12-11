@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { useShop } from '../store/ShopContext';
+import { useShop, useText } from '../store/ShopContext';
 import type { Location } from '../types';
 import { packagingName, priceWithPackaging } from '../data/packaging';
 import { money } from '../utils';
@@ -20,6 +20,7 @@ export function Navbar() {
     setCartOpen,
     productById,
   } = useShop();
+  const t = useText();
   const wrapRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
@@ -106,7 +107,7 @@ export function Navbar() {
               />
               <path d="M9 7a3 3 0 0 1 6 0" stroke="currentColor" strokeWidth="1.5" />
             </svg>
-            <span className="cart-btn__label">Carrello</span>
+            <span className="cart-btn__label">{t('cart.button')}</span>
             <span className="cart-btn__count">{String(cartCount).padStart(2, '0')}</span>
           </button>
 
@@ -114,8 +115,8 @@ export function Navbar() {
             <div className="cart-drawer" role="dialog" aria-label="Il tuo carrello">
               <div className="cart-drawer__head">
                 <div>
-                  <p className="kicker">Il tuo ordine</p>
-                  <h2>Carrello</h2>
+                  <p className="kicker">{t('cart.kicker')}</p>
+                  <h2>{t('cart.title')}</h2>
                 </div>
                 <button
                   type="button"
@@ -139,9 +140,9 @@ export function Navbar() {
                   <span className="cart-empty__icon" aria-hidden="true">
                     🍰
                   </span>
-                  <p>Il carrello è ancora vuoto.</p>
+                  <p>{t('cart.empty')}</p>
                   <Link to="/" className="text-link" onClick={() => setCartOpen(false)}>
-                    Sfoglia la vetrina
+                    {t('cart.browse')}
                   </Link>
                 </div>
               ) : (
@@ -217,7 +218,7 @@ export function Navbar() {
                       className="btn btn--primary btn--block"
                       onClick={() => setCartOpen(false)}
                     >
-                      Vai al checkout
+                      {t('cart.checkout')}
                       <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
                         <path
                           d="M5 12h14M13 6l6 6-6 6"
@@ -230,7 +231,7 @@ export function Navbar() {
                       </svg>
                     </Link>
                     <p className="cart-note">
-                      Paghi al ritiro in pasticceria · nessun costo di prenotazione
+                      {state.options.homeDelivery ? t('cart.noteDelivery') : t('cart.note')}
                     </p>
                   </div>
                 </>

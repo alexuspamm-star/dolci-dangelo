@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { useShop } from '../store/ShopContext';
+import { useShop, useText } from '../store/ShopContext';
 import { money } from '../utils';
 import './NicheShowcase.css';
 
@@ -24,6 +24,7 @@ const Star = () => (
 
 export function NicheShowcase() {
   const { state, products, addToCart } = useShop();
+  const t = useText();
   const packaging = state.packaging;
   const navigate = useNavigate();
   const items = products.filter((product) => product.location === 'vetrina');
@@ -122,14 +123,14 @@ export function NicheShowcase() {
             <Star />
           </p>
           <h1 className="vs-hero__title">
-            Il Natale
+            {t('vetrina.title1')}
             <br />
-            profuma
+            {t('vetrina.title2')}
             <br />
-            <em>d&apos;arte dolce</em>
+            <em>{t('vetrina.title3')}</em>
           </h1>
           <button type="button" className="vs-cta" onClick={scrollToPick}>
-            Scopri i panettoni
+            {t('vetrina.cta')}
           </button>
         </div>
 
@@ -144,7 +145,7 @@ export function NicheShowcase() {
 
       <div className="vs-pick" id="panettoni">
         <h2 className="vs-pick__title">
-          <span>Scegli il tuo panettone</span>
+          <span>{t('vetrina.pick')}</span>
         </h2>
 
         <ul className="vs-grid">
@@ -164,7 +165,7 @@ export function NicheShowcase() {
                 </span>
                 <span className="vs-card__name">{item.name}</span>
                 <span className="vs-card__price">{money(item.price)}</span>
-                <span className="vs-card__cta">Scopri e acquista</span>
+                <span className="vs-card__cta">{t('vetrina.card')}</span>
               </button>
             </li>
           ))}

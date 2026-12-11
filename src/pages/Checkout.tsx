@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useShop, useCartLines } from '../store/ShopContext';
+import { useShop, useCartLines, useText } from '../store/ShopContext';
+import type { Fulfillment } from '../types';
 import { packagingName, packagingPrice } from '../data/packaging';
 import {
   addDays,
@@ -15,6 +16,7 @@ import {
 
 export function Checkout() {
   const { state, createReservation } = useShop();
+  const t = useText();
   const lines = useCartLines();
   const navigate = useNavigate();
 
@@ -22,7 +24,14 @@ export function Checkout() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [fulfillment, setFulfillment] = useState<Fulfillment>('pickup');
+  const [address, setAddress] = useState('');
+  const [city, setCity] = useState('');
   const [error, setError] = useState('');
+
+  // La consegna compare solo se il titolare l'ha accesa dalla dashboard.
+  const delivery = state.options.homeDelivery;
+  const mode: Fulfillment = delivery ? fulfillment : 'pickup';
 
   const days = useMemo(
     () =>
@@ -42,16 +51,20 @@ export function Checkout() {
     [state.hours, state.closures],
   );
 
-  const total = lines.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
+  const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
+  const deliveryFee = mode === 'delivery' ? state.options.deliveryFee : 0;
+  const total = subtotal + deliveryFee;
 
   // Il ritiro non chiede l'ora: si passa in giornata.
   const emailLooksRight = !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+  const addressLooksRight = mode === 'pickup' || address.trim().length >= 5;
   const canBook =
     lines.length > 0 &&
     Boolean(date) &&
     name.trim().length > 1 &&
     phone.replace(/\D/g, '').length >= 6 &&
-    emailLooksRight;
+    emailLooksRight &&
+    addressLooksRight;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -67,8 +80,22 @@ export function Checkout() {
       setError('Inserisci nome e un numero di telefono valido.');
       return;
     }
+    if (!addressLooksRight) {
+      setError('Scrivi l’indirizzo completo dove portiamo l’ordine.');
+      return;
+    }
 
-    const reservation = createReservation({ name, phone, email, date });
+    const reservation = createReservation({
+      name,
+      phone,
+      email,
+      date,
+      fulfillment: mode,
+      address:
+        mode === 'delivery'
+          ? [address.trim(), city.trim()].filter(Boolean).join(', ')
+          : '',
+    });
     if (!reservation) {
       setError('Non riesco a salvare la prenotazione: ricarica la pagina e riprova.');
       return;
@@ -85,7 +112,7 @@ export function Checkout() {
           </span>
           <p className="kicker">Checkout</p>
           <h1>Il carrello è vuoto</h1>
-          <p>Aggiungi qualche dolce dal catalogo per poter prenotare il ritiro in pasticceria.</p>
+          <p>Aggiungi qualche dolce dal catalogo per poter prenotare il tuo ordine.</p>
           <div className="empty-card__actions">
             <Link className="btn btn--primary" to="/">
               Sfoglia la vetrina
@@ -106,10 +133,11 @@ export function Checkout() {
           ← Torna alla home
         </Link>
         <p className="kicker">Ultimo passo</p>
-        <h1 className="checkout__title">Prenota il ritiro</h1>
+        <h1 className="checkout__title">
+          {delivery ? t('checkout.titleDelivery') : t('checkout.title')}
+        </h1>
         <p className="checkout__lede">
-          Scegli il giorno in cui passare in pasticceria: ti aspettiamo negli orari di apertura. Paghi
-          al ritiro.
+          {delivery ? t('checkout.ledeDelivery') : t('checkout.lede')}
         </p>
       </header>
 
@@ -119,10 +147,46 @@ export function Checkout() {
             <header className="panel__head">
               <span className="panel__step">01</span>
               <div>
-                <h2>Giorno di ritiro</h2>
+                <h2>{mode === 'delivery' ? t('checkout.dayDelivery') : t('checkout.day')}</h2>
                 <p>Le domeniche e i giorni di chiusura non sono prenotabili.</p>
               </div>
             </header>
+
+            {delivery && (
+              <div className="modes" role="radiogroup" aria-label="Come ricevi l’ordine">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === 'pickup'}
+                  className={`mode ${mode === 'pickup' ? 'is-selected' : ''}`}
+                  onClick={() => {
+                    setFulfillment('pickup');
+                    setError('');
+                  }}
+                >
+                  <strong>Ritiro in pasticceria</strong>
+                  <span>Nessun costo · paghi al ritiro</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === 'delivery'}
+                  className={`mode ${mode === 'delivery' ? 'is-selected' : ''}`}
+                  onClick={() => {
+                    setFulfillment('delivery');
+                    setError('');
+                  }}
+                >
+                  <strong>Consegna a casa</strong>
+                  <span>
+                    {state.options.deliveryFee > 0
+                      ? `+ ${money(state.options.deliveryFee)} di spedizione`
+                      : 'Spedizione gratuita'}
+                  </span>
+                </button>
+              </div>
+            )}
+
             <div className="days" role="list">
               {days.map((day) => (
                 <button
@@ -146,13 +210,44 @@ export function Checkout() {
                 </button>
               ))}
             </div>
+
+            {mode === 'delivery' && (
+              <div className="field-row modes__address">
+                <label className="field">
+                  <span>Indirizzo di consegna</span>
+                  <input
+                    type="text"
+                    value={address}
+                    onChange={(event) => {
+                      setAddress(event.target.value);
+                      setError('');
+                    }}
+                    placeholder="Es. Via Roma 12"
+                    autoComplete="street-address"
+                  />
+                </label>
+                <label className="field">
+                  <span>Città e CAP</span>
+                  <input
+                    type="text"
+                    value={city}
+                    onChange={(event) => {
+                      setCity(event.target.value);
+                      setError('');
+                    }}
+                    placeholder="Es. Sulmona 67039"
+                    autoComplete="address-level2"
+                  />
+                </label>
+              </div>
+            )}
           </section>
 
           <section className="panel">
             <header className="panel__head">
               <span className="panel__step">02</span>
               <div>
-                <h2>I tuoi dati</h2>
+                <h2>{t('checkout.data')}</h2>
                 <p>Servono in pasticceria per riconoscere il tuo ordine.</p>
               </div>
             </header>
@@ -207,7 +302,7 @@ export function Checkout() {
         </div>
 
         <aside className="summary">
-          <h2>Il tuo ordine</h2>
+          <h2>{t('checkout.summary')}</h2>
           <ul className="summary__items">
             {lines.map(({ id, product, qty, packagingId, unitPrice }) => {
               const pack =
@@ -237,8 +332,14 @@ export function Checkout() {
           <div className="summary__rows">
             <div>
               <span>Subtotale</span>
-              <span>{money(total)}</span>
+              <span>{money(subtotal)}</span>
             </div>
+            {deliveryFee > 0 && (
+              <div>
+                <span>Spedizione</span>
+                <span>{money(deliveryFee)}</span>
+              </div>
+            )}
           </div>
 
           <div className="summary__total">
@@ -247,8 +348,13 @@ export function Checkout() {
           </div>
 
           <div className="summary__pickup">
-            <span className="summary__pickup-label">Ritiro</span>
+            <span className="summary__pickup-label">
+              {mode === 'delivery' ? 'Consegna' : 'Ritiro'}
+            </span>
             <strong>{date ? longDate(date) : 'Giorno da scegliere'}</strong>
+            {mode === 'delivery' && address.trim() && (
+              <span>{[address.trim(), city.trim()].filter(Boolean).join(', ')}</span>
+            )}
           </div>
 
           <div className="pay">
@@ -270,8 +376,12 @@ export function Checkout() {
                 </svg>
               </span>
               <span className="pay__body">
-                <strong>Paghi al ritiro</strong>
-                <em>In contanti o con carta, in cassa</em>
+                <strong>{mode === 'delivery' ? 'Paghi alla consegna' : 'Paghi al ritiro'}</strong>
+                <em>
+                  {mode === 'delivery'
+                    ? 'In contanti o con carta, quando arriva l’ordine'
+                    : 'In contanti o con carta, in cassa'}
+                </em>
               </span>
             </div>
           </div>
@@ -283,9 +393,9 @@ export function Checkout() {
           )}
 
           <button type="submit" className="btn btn--primary btn--block" disabled={!canBook}>
-            Conferma la prenotazione
+            {t('checkout.submit')}
           </button>
-          <p className="summary__note">Nessun pagamento online · nessun costo di prenotazione</p>
+          <p className="summary__note">{t('checkout.note')}</p>
           <Link to="/" className="summary__back">
             Aggiungi altri dolci
           </Link>

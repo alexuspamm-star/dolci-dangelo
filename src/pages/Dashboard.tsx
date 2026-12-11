@@ -6,6 +6,7 @@ import { longDate, money, todayISO, WEEKDAYS, hoursSummary } from '../utils';
 import type { DayHours, HoursWindow, Location, Packaging, Product, Reservation } from '../types';
 import { buildVariants, readPhotoFile, type PhotoVariant } from '../imageVariants';
 import { loadNotifyEmail, saveNotifyEmail as saveNotifyEmailOnServer } from '../admin';
+import { TEXT_FIELDS, TEXT_GROUPS, type TextField } from '../content/texts';
 
 const NAV_ITEMS = [
   { path: '', label: 'Prenotazioni', icon: 'calendar', end: true },
@@ -13,6 +14,10 @@ const NAV_ITEMS = [
   { path: 'orari', label: 'Orari e chiusure', icon: 'clock', end: false },
   { path: 'recensioni', label: 'Recensioni', icon: 'star', end: false },
   { path: 'contatti', label: 'Contatti', icon: 'phone', end: false },
+  // Nascoste per ora: le pagine restano nel file, si riattivano togliendo
+  // il commento qui e nella lista delle Route più sotto.
+  // { path: 'opzioni', label: 'Opzioni del sito', icon: 'options', end: false },
+  // { path: 'testi', label: 'Testi del sito', icon: 'text', end: false },
   { path: 'account', label: 'Gestione account', icon: 'user', end: false },
 ];
 
@@ -57,6 +62,22 @@ function NavIcon({ name }: { name: string }) {
     return (
       <svg {...common}>
         <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.8z" />
+      </svg>
+    );
+  }
+  if (name === 'text') {
+    return (
+      <svg {...common}>
+        <path d="M5 6.5h14M5 12h14M5 17.5h9" />
+      </svg>
+    );
+  }
+  if (name === 'options') {
+    return (
+      <svg {...common}>
+        <path d="M4 7.5h6M14 7.5h6M4 16.5h10M18 16.5h2" />
+        <circle cx="12" cy="7.5" r="2" />
+        <circle cx="16" cy="16.5" r="2" />
       </svg>
     );
   }
@@ -184,6 +205,8 @@ export function Dashboard() {
             <Route path="orari" element={<OpeningHours />} />
             <Route path="recensioni" element={<ReviewsAdmin />} />
             <Route path="contatti" element={<ContactsAdmin />} />
+            {/* <Route path="opzioni" element={<OptionsAdmin />} /> */}
+            {/* <Route path="testi" element={<SiteTextsAdmin />} /> */}
             <Route path="account" element={<AccountAdmin />} />
           </Routes>
         </main>
@@ -204,6 +227,7 @@ function groupByDate(reservations: Reservation[]) {
 
 function BookingCard({ reservation }: { reservation: Reservation }) {
   const { toggleCollected, deleteReservation } = useShop();
+  const isDelivery = reservation.fulfillment === 'delivery';
   return (
     <article className={`booking ${reservation.collected ? 'is-collected' : ''}`}>
       <div className="booking__time">
@@ -216,7 +240,11 @@ function BookingCard({ reservation }: { reservation: Reservation }) {
           <a href={`tel:${reservation.phone.replace(/\s/g, '')}`}>{reservation.phone}</a>
           {reservation.email && <a href={`mailto:${reservation.email}`}>{reservation.email}</a>}
         </div>
-        <p className="booking__mode">Ritiro · da incassare</p>
+        <p className={`booking__mode ${isDelivery ? 'is-delivery' : ''}`}>
+          {isDelivery
+            ? `Consegna · ${reservation.address || 'indirizzo mancante'}`
+            : 'Ritiro · da incassare'}
+        </p>
         <ul className="booking__items">
           {reservation.items.map((item) => (
             <li key={`${item.productId}-${item.packaging ?? ''}`}>
@@ -228,7 +256,15 @@ function BookingCard({ reservation }: { reservation: Reservation }) {
       </div>
       <div className="booking__total">
         <strong>{money(reservation.total)}</strong>
-        <span>{reservation.collected ? 'Ritirata' : 'Da ritirare'}</span>
+        <span>
+          {reservation.collected
+            ? isDelivery
+              ? 'Consegnata'
+              : 'Ritirata'
+            : isDelivery
+              ? 'Da consegnare'
+              : 'Da ritirare'}
+        </span>
       </div>
       <div className="booking__actions">
         <button
@@ -236,7 +272,11 @@ function BookingCard({ reservation }: { reservation: Reservation }) {
           className={`mini-btn ${reservation.collected ? '' : 'mini-btn--primary'}`}
           onClick={() => toggleCollected(reservation.id)}
         >
-          {reservation.collected ? 'Ripristina' : 'Segna ritirata'}
+          {reservation.collected
+            ? 'Ripristina'
+            : isDelivery
+              ? 'Segna consegnata'
+              : 'Segna ritirata'}
         </button>
         <button
           type="button"
@@ -267,13 +307,13 @@ function Bookings() {
     <>
       <SectionHead
         kicker="Prenotazioni"
-        title="I ritiri in pasticceria"
-        text="Tutte le prenotazioni arrivate dal sito. Segna un ordine come ritirato per archiviarlo."
+        title="Le prenotazioni in arrivo"
+        text="Tutte le prenotazioni arrivate dal sito. Segna un ordine come completato per archiviarlo."
       />
 
       <div className="stats">
         <div className="stat">
-          <span>Da ritirare</span>
+          <span>Da completare</span>
           <strong>{active.length}</strong>
           <em>prenotazioni attive</em>
         </div>
@@ -285,7 +325,7 @@ function Bookings() {
         <div className="stat">
           <span>Valore ordini</span>
           <strong>{money(revenue)}</strong>
-          <em>da incassare al ritiro</em>
+          <em>da incassare</em>
         </div>
       </div>
 
@@ -299,7 +339,7 @@ function Bookings() {
 
       {active.length > 0 && (
         <section className="dash-section">
-          <h2 className="dash-section__title">Da ritirare</h2>
+          <h2 className="dash-section__title">Da completare</h2>
           {groupByDate(active).map(([date, reservations]) => (
             <div className="booking-group" key={date}>
               <div className="booking-group__day">
@@ -792,6 +832,205 @@ function ContactsAdmin() {
           </div>
         </section>
       </form>
+    </>
+  );
+}
+
+function SiteTextsAdmin() {
+  const { state, saveTexts } = useShop();
+  // Bozza: le pagine non cambiano finché non premi «Salva testi».
+  const [draft, setDraft] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      TEXT_FIELDS.map((field) => [field.key, state.texts[field.key] ?? field.value]),
+    ),
+  );
+  const [notice, setNotice] = useState('');
+
+  const currentValue = (field: TextField) => draft[field.key] ?? field.value;
+  const changedCount = TEXT_FIELDS.filter((field) => currentValue(field) !== field.value).length;
+
+  const write = (field: TextField, value: string) => {
+    setDraft((prev) => ({ ...prev, [field.key]: value }));
+    setNotice('');
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const next: Record<string, string> = {};
+    for (const field of TEXT_FIELDS) {
+      const value = currentValue(field).trim();
+      if (value && value !== field.value) next[field.key] = value;
+    }
+    saveTexts(next);
+    setNotice('Testi aggiornati: il sito usa le nuove scritte.');
+  };
+
+  return (
+    <>
+      <SectionHead
+        kicker="Testi"
+        title="Le scritte del sito"
+        text="Titoli, frasi e pulsanti di tutte le pagine. Scrivi qui, poi premi «Salva testi»: le pagine non cambiano finché non salvi."
+      />
+
+      <form className="account-form" onSubmit={submit}>
+        {TEXT_GROUPS.map((group) => (
+          <section className="dash-section" key={group}>
+            <div className="dash-section__head">
+              <h2 className="dash-section__title">{group}</h2>
+            </div>
+            <div className="text-fields">
+              {TEXT_FIELDS.filter((field) => field.group === group).map((field) => {
+                const value = currentValue(field);
+                const edited = value !== field.value;
+                return (
+                  <label className="field text-field" key={field.key}>
+                    <span>{field.label}</span>
+                    {field.long ? (
+                      <textarea
+                        rows={3}
+                        value={value}
+                        onChange={(event) => write(field, event.target.value)}
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        value={value}
+                        onChange={(event) => write(field, event.target.value)}
+                      />
+                    )}
+                    <span className="text-field__foot">
+                      {edited ? (
+                        <button
+                          type="button"
+                          className="link-danger"
+                          onClick={() => {
+                            write(field, field.value);
+                          }}
+                        >
+                          Ripristina
+                        </button>
+                      ) : (
+                        <em className="field-note">Testo di partenza</em>
+                      )}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+
+        <section className="dash-section">
+          <p className="field-note field-note--block">
+            Nella conferma della prenotazione puoi usare i segnaposti <code>{'{nome}'}</code>,{' '}
+            <code>{'{data}'}</code> e <code>{'{indirizzo}'}</code>: il sito li sostituisce da solo.
+          </p>
+          <div className="form-footer">
+            <button type="submit" className="btn btn--primary">
+              Salva testi
+            </button>
+            {changedCount > 0 && (
+              <span className="dash-section__note">
+                {changedCount} {changedCount === 1 ? 'testo cambiato' : 'testi cambiati'}
+              </span>
+            )}
+            {notice && (
+              <span className="form-success" role="status">
+                {notice}
+              </span>
+            )}
+          </div>
+        </section>
+      </form>
+    </>
+  );
+}
+
+function OptionsAdmin() {
+  const { state, saveOptions } = useShop();
+  const options = state.options;
+  const [fee, setFee] = useState(String(options.deliveryFee).replace('.', ','));
+
+  const toggleDelivery = () => {
+    saveOptions({ ...options, homeDelivery: !options.homeDelivery });
+  };
+
+  // Costo scritto con la virgola o col punto; mai sotto zero.
+  const commitFee = () => {
+    const parsed = Number(fee.replace(',', '.'));
+    const value =
+      Number.isFinite(parsed) && parsed >= 0
+        ? Math.round(parsed * 100) / 100
+        : options.deliveryFee;
+    setFee(String(value).replace('.', ','));
+    if (value !== options.deliveryFee) saveOptions({ ...options, deliveryFee: value });
+  };
+
+  return (
+    <>
+      <SectionHead
+        kicker="Opzioni"
+        title="Cosa offri ai clienti"
+        text="Le offerte spente non compaiono nel sito. Accendile quando servono e il checkout si aggiorna subito."
+      />
+
+      <section className="dash-section">
+        <div className="dash-section__head">
+          <h2 className="dash-section__title">Consegna a casa</h2>
+          <span className="dash-section__note">Salvataggio automatico</span>
+        </div>
+
+        <div className="option-row">
+          <div className="option-row__main">
+            <strong>{options.homeDelivery ? 'Attiva' : 'Spenta'}</strong>
+            <span>
+              Accesa, il cliente sceglie tra ritiro in pasticceria e consegna a casa, con
+              l'indirizzo. Spenta, il checkout chiede solo il ritiro.
+            </span>
+          </div>
+          <label className="switch">
+            <input
+              type="checkbox"
+              checked={options.homeDelivery}
+              onChange={toggleDelivery}
+              aria-label="Consegna a casa"
+            />
+            <span className="switch__track" aria-hidden="true" />
+          </label>
+        </div>
+
+        <label className="field option-row__fee">
+          <span>Costo della spedizione (€)</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            value={fee}
+            onChange={(event) => setFee(event.target.value)}
+            onBlur={commitFee}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              event.currentTarget.blur();
+            }}
+            placeholder="5,00"
+            disabled={!options.homeDelivery}
+          />
+          <em className="field-note">
+            Si somma al totale dell'ordine. Con 0 la spedizione è gratuita.
+          </em>
+        </label>
+      </section>
+
+      <section className="dash-section">
+        <div className="dash-section__head">
+          <h2 className="dash-section__title">Pagamento online</h2>
+        </div>
+        <p className="field-note field-note--block">
+          Non è ancora disponibile: il cliente paga sempre al ritiro o alla consegna. Quando
+          collegheremo un sistema di pagamento, l'opzione comparirà qui.
+        </p>
+      </section>
     </>
   );
 }

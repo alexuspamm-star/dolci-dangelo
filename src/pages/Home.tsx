@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useShop } from '../store/ShopContext';
+import { useShop, useText } from '../store/ShopContext';
 import { hoursSummary, longDate } from '../utils';
 import { Reviews } from '../components/Reviews';
 
@@ -31,6 +31,7 @@ const Pin = () => (
 
 export function Home() {
   const { state } = useShop();
+  const t = useText();
   const days = hoursSummary(state.hours);
   const today = days.find((day) => day.day === new Date().getDay());
 
@@ -38,18 +39,11 @@ export function Home() {
     <div className="page-pattern">
       <section className="home-hero">
         <div className="home-hero__copy">
-          <h1>
-            La pasticceria
-            <br />
-            di Sulmona.
-          </h1>
-          <p>
-            Dal laboratorio al banco, ogni giorno: frolle, sfoglie e creme fatte a mano. Ordini i
-            dolci online e passi a ritirarli all'orario che scegli.
-          </p>
+          <h1 className="home-hero__title">{t('home.title')}</h1>
+          <p>{t('home.intro')}</p>
           <div className="hero-actions">
             <Link to="/" className="btn btn--primary">
-              La vetrina di Natale <Arrow />
+              {t('home.cta')} <Arrow />
             </Link>
           </div>
           <p className="home-hero__pickup">
@@ -64,22 +58,12 @@ export function Home() {
 
       <section className="story">
         <div className="story__quote">
-          <p className="kicker">La nostra storia</p>
-          <blockquote>
-            «Un dolce buono si riconosce dal profumo, prima ancora che dal sapore.»
-          </blockquote>
-          <span className="story__sign">— La famiglia D'Angelo</span>
+          <p className="kicker">{t('home.storyKicker')}</p>
+          <blockquote>{t('home.storyQuote')}</blockquote>
+          <span className="story__sign">{t('home.storySign')}</span>
         </div>
         <div className="story__text">
-          <p>
-            Nel nostro laboratorio si impastano ogni mattina frolle, sfoglie e creme, con burro, uova
-            fresche e materie prime del territorio. Il banco raccoglie quello che esce dal forno, il
-            frigo custodisce torte e dolci al cucchiaio.
-          </p>
-          <p>
-            Con la prenotazione online scegli cosa mettere da parte e quando passare a ritirarlo: in
-            negozio trovi il tuo ordine già pronto, senza code.
-          </p>
+          <p className="story__body">{t('home.storyBody')}</p>
           <ul className="story__facts">
             <li>
               <strong>Laboratorio interno</strong>
@@ -99,8 +83,8 @@ export function Home() {
 
       <section className="info" id="orari">
         <div className="info__hours">
-          <p className="kicker">Orari di apertura</p>
-          <h2 className="section-title">Quando passare</h2>
+          <p className="kicker">{t('home.hoursKicker')}</p>
+          <h2 className="section-title">{t('home.hoursTitle')}</h2>
           <ul className="hours-list">
             {days.map((day) => (
               <li
@@ -132,8 +116,8 @@ export function Home() {
         </div>
 
         <div className="info__contacts">
-          <p className="kicker">Dove trovarci</p>
-          <h2 className="section-title">Contatti</h2>
+          <p className="kicker">{t('home.contactsKicker')}</p>
+          <h2 className="section-title">{t('home.contactsTitle')}</h2>
           <a className="info__contact" href={`tel:${state.contacts.phone.replace(/\s/g, '')}`}>
             <span>Telefono</span>
             <strong>{state.contacts.phone}</strong>
@@ -156,10 +140,7 @@ export function Home() {
             <span>Instagram</span>
             <strong>@{state.contacts.instagram.replace('@', '')}</strong>
           </a>
-          <p className="info__note">
-            Si paga al ritiro in pasticceria. Le prenotazioni si possono fare
-            fino a 30 minuti prima dell'orario scelto.
-          </p>
+          <p className="info__note">{t('home.contactsNote')}</p>
         </div>
       </section>
 

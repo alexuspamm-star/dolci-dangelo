@@ -14,10 +14,12 @@ import type {
   Closure,
   Contacts,
   DayHours,
+  Fulfillment,
   Packaging,
   Product,
   Reservation,
   Review,
+  ShopOptions,
   ShopState,
 } from '../types';
 import { seedProducts } from '../data/products';
@@ -25,6 +27,7 @@ import { cartLineId, priceWithPackaging, seedPackaging } from '../data/packaging
 import { todayISO } from '../utils';
 import { defaultHours } from '../components/Reviews';
 import { notifyReservation } from '../notifications';
+import { DEFAULT_TEXTS } from '../content/texts';
 import { serverLogin, serverLogout } from '../admin';
 
 const STORAGE_KEY = 'dolci-dangelo:v4';
@@ -62,6 +65,10 @@ const seedReviews: Review[] = [
 ];
 
 const initialState: ShopState = {
+  // Spedizione spenta: si accende dalla dashboard quando serve.
+  options: { homeDelivery: false, deliveryFee: 5 },
+  // Nessun testo cambiato: valgono quelli di src/content/texts.ts.
+  texts: {},
   products: seedProducts,
   packaging: seedPackaging,
   panettoniSeeded: true,
@@ -77,6 +84,16 @@ const initialState: ShopState = {
   },
   account: defaultAccount,
   loggedIn: false,
+};
+
+/** Solo testi scritti davvero e con una chiave conosciuta. */
+const cleanTexts = (value: unknown): Record<string, string> => {
+  if (!value || typeof value !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([key, text]) => key in DEFAULT_TEXTS && typeof text === 'string')
+      .map(([key, text]) => [key, String(text).slice(0, 800)]),
+  );
 };
 
 const loadState = (): ShopState => {
@@ -131,6 +148,24 @@ const loadState = (): ShopState => {
       products: [...panettoni, ...stored],
       packaging,
       cart,
+      // Offerte: i campi mancanti valgono i default (spedizione spenta).
+      options: {
+        homeDelivery: parsed.options?.homeDelivery === true,
+        deliveryFee:
+          Number.isFinite(parsed.options?.deliveryFee) && (parsed.options?.deliveryFee ?? 0) >= 0
+            ? Math.round((parsed.options?.deliveryFee ?? 0) * 100) / 100
+            : initialState.options.deliveryFee,
+      },
+      texts: cleanTexts(parsed.texts),
+      // Prenotazioni salvate prima della consegna: sono ritiri.
+      reservations: (Array.isArray(parsed.reservations) ? parsed.reservations : []).map(
+        (reservation: Reservation) => ({
+          ...reservation,
+          fulfillment: reservation.fulfillment === 'delivery' ? 'delivery' : 'pickup',
+          address: typeof reservation.address === 'string' ? reservation.address : '',
+          deliveryFee: Number.isFinite(reservation.deliveryFee) ? reservation.deliveryFee : 0,
+        }),
+      ),
       panettoniSeeded: true,
       hours: { ...defaultHours, ...(parsed.hours ?? {}) },
       contacts: { ...initialState.contacts, ...(parsed.contacts ?? {}) },
@@ -184,7 +219,12 @@ interface ShopContextValue {
     phone: string;
     email?: string;
     date: string;
+    fulfillment?: Fulfillment;
+    address?: string;
   }) => Reservation | null;
+  saveOptions: (options: ShopOptions) => void;
+  /** Salva i testi cambiati: le chiavi uguali al default si tolgono. */
+  saveTexts: (texts: Record<string, string>) => void;
   toggleCollected: (id: string) => void;
   deleteReservation: (id: string) => void;
   updateDay: (weekday: string, day: DayHours) => void;
@@ -403,8 +443,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       phone: string;
       email?: string;
       date: string;
+      fulfillment?: Fulfillment;
+      address?: string;
     }) => {
       if (cartLines.length === 0) return null;
+      // La consegna vale solo se il titolare l'ha accesa: il resto è ritiro.
+      const delivery = input.fulfillment === 'delivery' && state.options.homeDelivery;
+      const deliveryFee = delivery ? state.options.deliveryFee : 0;
       const items = cartLines.map(({ product, qty, packagingId, unitPrice }) => ({
         productId: product.id,
         name: product.name,
@@ -426,7 +471,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         time: '',
         items,
         notes: '',
-        total: subtotal,
+        fulfillment: delivery ? 'delivery' : 'pickup',
+        address: delivery ? (input.address ?? '').trim() : '',
+        deliveryFee,
+        total: Math.round((subtotal + deliveryFee) * 100) / 100,
         createdAt: new Date().toISOString(),
         collected: false,
       };
@@ -438,7 +486,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       void notifyReservation(reservation);
       return reservation;
     },
-    [cartLines, state.packaging],
+    [cartLines, state.packaging, state.options],
   );
 
   const toggleCollected = useCallback((id: string) => {
@@ -490,6 +538,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, account }));
   }, []);
 
+  const saveOptions = useCallback((options: ShopOptions) => {
+    setState((prev) => ({ ...prev, options }));
+  }, []);
+
+  const saveTexts = useCallback((texts: Record<string, string>) => {
+    setState((prev) => ({ ...prev, texts: cleanTexts(texts) }));
+  }, []);
+
   const login = useCallback(async (password: string) => {
     if (!(await serverLogin(password))) return false;
     setState((prev) => ({ ...prev, loggedIn: true }));
@@ -533,6 +589,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     deleteReview,
     saveContacts,
     saveAccount,
+    saveOptions,
+    saveTexts,
     login,
     logout,
   };
@@ -544,6 +602,21 @@ export function useShop() {
   const ctx = useContext(ShopContext);
   if (!ctx) throw new Error('useShop must be used inside ShopProvider');
   return ctx;
+}
+
+/**
+ * Testo del sito per chiave: vale quello scritto in dashboard, altrimenti
+ * quello di partenza. Le chiavi sono in src/content/texts.ts.
+ */
+export function useText() {
+  const { state } = useShop();
+  return useCallback(
+    (key: string) => {
+      const custom = state.texts[key];
+      return custom && custom.trim() ? custom : (DEFAULT_TEXTS[key] ?? '');
+    },
+    [state.texts],
+  );
 }
 
 /** Used by the checkout to show what is about to be booked. */

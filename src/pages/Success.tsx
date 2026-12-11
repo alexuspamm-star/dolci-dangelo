@@ -1,10 +1,12 @@
 import { Link, useParams } from 'react-router-dom';
-import { useShop } from '../store/ShopContext';
+import { useShop, useText } from '../store/ShopContext';
+import { fillText } from '../content/texts';
 import { buildCalendarFile, downloadCalendarFile, longDate, money } from '../utils';
 
 export function Success() {
   const { id } = useParams();
   const { state } = useShop();
+  const t = useText();
   const reservation = state.reservations.find((item) => item.id === id);
 
   if (!reservation) {
@@ -21,6 +23,8 @@ export function Success() {
       </section>
     );
   }
+
+  const isDelivery = reservation.fulfillment === 'delivery';
 
   const addToCalendar = () => {
     const content = buildCalendarFile(reservation, "Dolci D'Angelo", state.contacts.address);
@@ -42,9 +46,13 @@ export function Success() {
           </svg>
         </span>
         <p className="kicker">Prenotazione confermata</p>
-        <h1>Ci vediamo in pasticceria</h1>
+        <h1>{isDelivery ? t('success.titleDelivery') : t('success.title')}</h1>
         <p className="confirm__lede">
-          {`Grazie ${reservation.name.split(' ')[0]}! Il tuo ordine è stato messo da parte. Passa a ritirarlo ${longDate(reservation.date)} negli orari di apertura e mostra il codice in cassa.`}
+          {fillText(isDelivery ? t('success.ledeDelivery') : t('success.lede'), {
+            nome: reservation.name.split(' ')[0],
+            data: longDate(reservation.date),
+            indirizzo: reservation.address,
+          })}
         </p>
 
         <div className="confirm__code">
@@ -54,9 +62,15 @@ export function Success() {
 
         <dl className="confirm__grid">
           <div>
-            <dt>Ritiro</dt>
+            <dt>{isDelivery ? 'Consegna' : 'Ritiro'}</dt>
             <dd>{longDate(reservation.date)}</dd>
           </div>
+          {isDelivery && reservation.address && (
+            <div>
+              <dt>Indirizzo</dt>
+              <dd>{reservation.address}</dd>
+            </div>
+          )}
           {reservation.time && (
             <div>
               <dt>Ora</dt>
@@ -74,7 +88,9 @@ export function Success() {
         </dl>
 
         <p className="confirm__payment">
-          {`Pagamento al ritiro in pasticceria · ${money(reservation.total)}`}
+          {isDelivery
+            ? `Pagamento alla consegna · ${money(reservation.total)}`
+            : `Pagamento al ritiro in pasticceria · ${money(reservation.total)}`}
         </p>
 
         <ul className="confirm__items">

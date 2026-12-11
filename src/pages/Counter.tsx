@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useShop } from '../store/ShopContext';
+import { useShop, useText } from '../store/ShopContext';
 import { ProductModal } from '../components/ProductModal';
 import { money } from '../utils';
 import type { Product } from '../types';
@@ -20,6 +20,7 @@ const Arrow = () => (
 
 export function Counter() {
   const { products } = useShop();
+  const t = useText();
   const [selected, setSelected] = useState<Product | null>(null);
   const banconeProducts = products.filter((product) => product.location === 'bancone');
 
@@ -32,11 +33,11 @@ export function Counter() {
 
         <header className="shop-head">
           <div>
-            <h1>Il banco</h1>
-            <p>Paste fresche del mattino. Tocca un vassoio per scegliere.</p>
+            <h1>{t('banco.title')}</h1>
+            <p>{t('banco.text')}</p>
           </div>
           <Link to="/freezer" className="btn btn--outline btn--sm">
-            Vai al frigo <Arrow />
+            {t('banco.other')} <Arrow />
           </Link>
         </header>
 
