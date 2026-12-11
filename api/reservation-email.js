@@ -68,13 +68,10 @@ const readReservation = (input) => {
   const phone = clean(input.phone, 40);
   const rawEmail = clean(input.email, 160);
   const email = EMAIL_RE.test(rawEmail) ? rawEmail : '';
-  const fulfillment = input.fulfillment === 'delivery' ? 'delivery' : 'pickup';
-
-  // Solo prenotazioni con la forma che produce il checkout.
+  // Solo prenotazioni con la forma che produce il checkout: si ritira in
+  // pasticceria, in giornata, senza orario di consegna né indirizzo.
   if (!ID_RE.test(id) || !CODE_RE.test(code) || !DATE_RE.test(date)) return null;
-  // L'ora serve solo alla consegna: il ritiro si fa in giornata.
   if (time && !TIME_RE.test(time)) return null;
-  if (fulfillment === 'delivery' && !time) return null;
   if (name.length < 2 || phone.replace(/\D/g, '').length < 6) return null;
 
   const items = (Array.isArray(input.items) ? input.items.slice(0, 40) : [])
@@ -88,11 +85,10 @@ const readReservation = (input) => {
 
   if (items.length === 0) return null;
 
-  const deliveryFee = Math.max(0, Number(input.deliveryFee) || 0);
   const total = Math.max(0, Number(input.total) || 0);
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
   // Il totale deve tornare con le righe: un corpo inventato non passa.
-  if (Math.abs(total - (subtotal + deliveryFee)) > 0.05) return null;
+  if (Math.abs(total - subtotal) > 0.05) return null;
 
   return {
     id,
@@ -102,10 +98,7 @@ const readReservation = (input) => {
     email,
     date,
     time,
-    fulfillment,
-    address: clean(input.address, 200),
     notes: clean(input.notes, 400),
-    deliveryFee,
     total,
     items,
     dateLabel: longDate(date),
@@ -189,7 +182,6 @@ export default async function handler(req, res) {
   }
   if (!EMAIL_RE.test(to)) return res.status(503).json({ error: 'mail_not_configured' });
 
-  const delivery = reservation.fulfillment === 'delivery';
   const rows = reservation.items
     .map(
       (item) => `<tr>
@@ -220,22 +212,11 @@ export default async function handler(req, res) {
       </p>
 
       <p style="margin:0 0 18px;padding:14px 16px;background:#f7f3ea;border-radius:10px;font-family:Helvetica,Arial,sans-serif;font-size:14px;color:#1b2b26">
-        <strong>${delivery ? 'Consegna' : 'Ritiro'}</strong> ${escapeHtml(
-          reservation.dateLabel,
-        )}${reservation.time ? ` alle ${escapeHtml(reservation.time)}` : ''}
-        ${delivery && reservation.address ? `<br>${escapeHtml(reservation.address)}` : ''}
+        <strong>Ritiro</strong> ${escapeHtml(reservation.dateLabel)}
       </p>
 
       <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">
         ${rows}
-        ${
-          reservation.deliveryFee > 0
-            ? `<tr><td style="padding:9px 0;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#7a7367">Consegna a domicilio</td>
-               <td align="right" style="padding:9px 0;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#7a7367">${euro.format(
-                 reservation.deliveryFee,
-               )}</td></tr>`
-            : ''
-        }
         <tr>
           <td style="padding:12px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#7a7367">Totale</td>
           <td align="right" style="padding:12px 0 0;font-size:18px;color:#0c322b">${euro.format(
@@ -245,7 +226,7 @@ export default async function handler(req, res) {
       </table>
 
       <p style="margin:16px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#a4551f">
-        Da incassare ${delivery ? 'alla consegna' : 'al ritiro'}
+        Da incassare al ritiro
       </p>
 
       ${
@@ -264,10 +245,7 @@ export default async function handler(req, res) {
     `Cliente: ${reservation.name}`,
     `Telefono: ${reservation.phone}`,
     reservation.email ? `Email: ${reservation.email}` : '',
-    `${delivery ? 'Consegna' : 'Ritiro'}: ${reservation.dateLabel}${
-      reservation.time ? ` alle ${reservation.time}` : ''
-    }`,
-    delivery && reservation.address ? `Indirizzo: ${reservation.address}` : '',
+    `Ritiro: ${reservation.dateLabel}`,
     '',
     ...reservation.items.map(
       (item) =>
@@ -275,9 +253,8 @@ export default async function handler(req, res) {
           item.price * item.qty,
         )}`,
     ),
-    reservation.deliveryFee > 0 ? `Consegna: ${euro.format(reservation.deliveryFee)}` : '',
     `Totale: ${euro.format(reservation.total)}`,
-    `Da incassare ${delivery ? 'alla consegna' : 'al ritiro'}`,
+    'Da incassare al ritiro',
     reservation.notes ? `Note: ${reservation.notes}` : '',
   ]
     .filter(Boolean)

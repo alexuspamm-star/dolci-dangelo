@@ -115,7 +115,7 @@ export function ProductModal({ product, onClose }: { product: Product | null; on
 
         <ul className="modal__notes">
           <li>
-            <Check /> Scegli tu giorno e ora del ritiro
+            <Check /> Scegli tu il giorno del ritiro
           </li>
           <li>
             <Check /> Paghi in negozio al momento del ritiro

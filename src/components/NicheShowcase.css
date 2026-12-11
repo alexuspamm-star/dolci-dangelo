@@ -97,7 +97,7 @@
   object-position: 62% 50%;
 }
 
-/* ---------------------------------------------- invito e consegna */
+/* ---------------------------------------------- invito */
 .vs-cta {
   display: inline-flex;
   align-items: center;
@@ -125,28 +125,6 @@
 .vs-cta:focus-visible {
   outline: 2px solid var(--vs-gold);
   outline-offset: 4px;
-}
-
-.vs-promo {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 18px;
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  line-height: 1.5;
-  text-transform: uppercase;
-  color: var(--vs-mute);
-}
-
-.vs-promo svg {
-  flex: none;
-  color: var(--vs-gold);
-}
-
-.vs-promo strong {
-  font-weight: 500;
-  color: var(--vs-green);
 }
 
 /* ---------------------------------------------- scelta del panettone */
@@ -662,23 +640,6 @@
 .vs-buynow:focus-visible {
   outline: 2px solid var(--vs-gold);
   outline-offset: 3px;
-}
-
-.vs-detail__delivery {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 12px;
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
-  line-height: 1.5;
-  text-transform: uppercase;
-  color: rgba(16, 58, 50, 0.5);
-}
-
-.vs-detail__delivery svg {
-  flex: none;
-  color: var(--vs-gold);
 }
 
 .vs-detail__nav {

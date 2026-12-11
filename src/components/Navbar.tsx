@@ -2,35 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useShop } from '../store/ShopContext';
 import type { Location } from '../types';
-import { DELIVERY } from '../data/delivery';
 import { packagingName, priceWithPackaging } from '../data/packaging';
 import { money } from '../utils';
-
-const TruckIcon = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d="M3 6.5h10v10H3z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-    <path
-      d="M13 10h4l3.5 3.5v3H13z"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinejoin="round"
-    />
-    <circle cx="7" cy="18.5" r="1.8" stroke="currentColor" strokeWidth="1.5" />
-    <circle cx="17" cy="18.5" r="1.8" stroke="currentColor" strokeWidth="1.5" />
-  </svg>
-);
-
-const ShopIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path
-      d="M4.5 9.5h15l-1 9.4a2 2 0 0 1-2 1.8H7.5a2 2 0 0 1-2-1.8Z"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinejoin="round"
-    />
-    <path d="M8.5 9.5V8a3.5 3.5 0 0 1 7 0v1.5" stroke="currentColor" strokeWidth="1.5" />
-  </svg>
-);
 
 /** Rotta della sezione in cui vive un dolce. */
 const routeFor = (location: Location) =>
@@ -41,11 +14,6 @@ export function Navbar() {
     state,
     cartCount,
     cartTotal,
-    panettoneCount,
-    deliveryFee,
-    orderTotal,
-    fulfillment,
-    setFulfillment,
     setQty,
     removeFromCart,
     cartOpen,
@@ -166,14 +134,6 @@ export function Navbar() {
                 </button>
               </div>
 
-              {lines.length > 0 && (
-                <p className="cart-perk">
-                  <TruckIcon />
-                  Consegna a domicilio a {DELIVERY.zone} · gratis da{' '}
-                  {DELIVERY.freeFromItems} panettoni
-                </p>
-              )}
-
               {lines.length === 0 ? (
                 <div className="cart-empty">
                   <span className="cart-empty__icon" aria-hidden="true">
@@ -246,86 +206,10 @@ export function Navbar() {
                   </ul>
 
                   <div className="cart-drawer__foot">
-                    <div className="delivery-pick">
-                      <p className="delivery-pick__title">Come lo ricevi?</p>
-                      <div
-                        className="delivery-pick__options"
-                        role="group"
-                        aria-label="Come ricevere l'ordine"
-                      >
-                        <button
-                          type="button"
-                          className={`delivery-opt ${fulfillment === 'pickup' ? 'is-on' : ''}`}
-                          onClick={() => setFulfillment('pickup')}
-                          aria-pressed={fulfillment === 'pickup'}
-                        >
-                          <span className="delivery-opt__icon">
-                            <ShopIcon />
-                          </span>
-                          <span className="delivery-opt__body">
-                            <strong>Ritiro in pasticceria</strong>
-                            <em>Pronto all'orario che scegli</em>
-                          </span>
-                          <span className="delivery-opt__price">Gratis</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          className={`delivery-opt delivery-opt--home ${
-                            fulfillment === 'delivery' ? 'is-on' : ''
-                          }`}
-                          onClick={() => setFulfillment('delivery')}
-                          aria-pressed={fulfillment === 'delivery'}
-                        >
-                          <span className="delivery-opt__icon">
-                            <TruckIcon />
-                          </span>
-                          <span className="delivery-opt__body">
-                            <strong>Consegna a domicilio</strong>
-                            <em>
-                              {DELIVERY.zone} · gratis da {DELIVERY.freeFromItems} panettoni
-                            </em>
-                          </span>
-                          <span className="delivery-opt__price">
-                            {fulfillment === 'delivery' && deliveryFee === 0
-                              ? 'Gratis'
-                              : money(DELIVERY.fee)}
-                          </span>
-                        </button>
-                      </div>
-
-                      {fulfillment === 'delivery' && deliveryFee > 0 && (
-                        <p className="delivery-pick__hint">
-                          {DELIVERY.freeFromItems - panettoneCount === 1
-                            ? 'Aggiungi 1 panettone per la consegna gratuita.'
-                            : `Aggiungi ${DELIVERY.freeFromItems - panettoneCount} panettoni per la consegna gratuita.`}
-                        </p>
-                      )}
-                      {fulfillment === 'delivery' && deliveryFee === 0 && (
-                        <p className="delivery-pick__hint is-free">
-                          Consegna gratuita: da {DELIVERY.freeFromItems} panettoni.
-                        </p>
-                      )}
-                    </div>
-
                     <div className="cart-totals">
                       <div className="cart-totals__row">
-                        <span>Prodotti</span>
-                        <span>{money(cartTotal)}</span>
-                      </div>
-                      <div className="cart-totals__row">
-                        <span>Consegna</span>
-                        <span>
-                          {fulfillment !== 'delivery'
-                            ? '—'
-                            : deliveryFee === 0
-                              ? 'Gratis'
-                              : money(deliveryFee)}
-                        </span>
-                      </div>
-                      <div className="cart-total">
                         <span>Totale</span>
-                        <strong>{money(orderTotal)}</strong>
+                        <span>{money(cartTotal)}</span>
                       </div>
                     </div>
                     <Link
@@ -346,7 +230,7 @@ export function Navbar() {
                       </svg>
                     </Link>
                     <p className="cart-note">
-                      Paghi al ritiro o alla consegna · nessun costo di prenotazione
+                      Paghi al ritiro in pasticceria · nessun costo di prenotazione
                     </p>
                   </div>
                 </>

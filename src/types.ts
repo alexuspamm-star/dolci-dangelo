@@ -1,8 +1,5 @@
 export type Location = 'bancone' | 'freezer' | 'vetrina';
 
-/** Ritiro in pasticceria o consegna a domicilio. */
-export type Fulfillment = 'pickup' | 'delivery';
-
 export interface Product {
   id: string;
   name: string;
@@ -54,10 +51,7 @@ export interface Reservation {
   /** Ora dell'appuntamento. Vuota per il ritiro: si passa in giornata. */
   time: string;
   items: ReservationItem[];
-  fulfillment: Fulfillment;
-  address: string;
   notes: string;
-  deliveryFee: number;
   total: number;
   createdAt: string;
   collected: boolean;
@@ -105,8 +99,6 @@ export interface ShopState {
   products: Product[];
   /** Tipi di impacchettamento disponibili nella scheda del panettone. */
   packaging: Packaging[];
-  /** Come ricevere l'ordine: scelta fatta nel carrello. */
-  fulfillment: Fulfillment;
   /** I panettoni della vetrina sono già stati uniti al catalogo salvato. */
   panettoniSeeded: boolean;
   cart: CartLine[];

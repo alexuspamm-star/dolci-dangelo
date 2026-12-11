@@ -216,19 +216,7 @@ function BookingCard({ reservation }: { reservation: Reservation }) {
           <a href={`tel:${reservation.phone.replace(/\s/g, '')}`}>{reservation.phone}</a>
           {reservation.email && <a href={`mailto:${reservation.email}`}>{reservation.email}</a>}
         </div>
-        <p
-          className={`booking__mode ${
-            reservation.fulfillment === 'delivery' ? 'is-delivery' : ''
-          }`}
-        >
-          {reservation.fulfillment === 'delivery' ? 'Consegna' : 'Ritiro'} · da incassare
-        </p>
-        {reservation.fulfillment === 'delivery' && reservation.address && (
-          <p className="booking__address">
-            {reservation.address}
-            {reservation.notes ? ` · ${reservation.notes}` : ''}
-          </p>
-        )}
+        <p className="booking__mode">Ritiro · da incassare</p>
         <ul className="booking__items">
           {reservation.items.map((item) => (
             <li key={`${item.productId}-${item.packaging ?? ''}`}>

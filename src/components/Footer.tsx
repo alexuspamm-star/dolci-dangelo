@@ -56,7 +56,7 @@ export function Footer() {
 
       <div className="footer__bottom">
         <span>© {new Date().getFullYear()} Dolci D'Angelo · Sulmona (AQ)</span>
-        <span>Prenotazioni online · ritiro o consegna a domicilio</span>
+        <span>Prenotazioni online · ritiro in pasticceria</span>
       </div>
     </footer>
   );

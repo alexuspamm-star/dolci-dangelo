@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useShop } from '../store/ShopContext';
-import { DELIVERY } from '../data/delivery';
 import { money } from '../utils';
 import './NicheShowcase.css';
 
@@ -20,15 +19,6 @@ const MAX_QTY = 20;
 const Star = () => (
   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <path d="M12 0l2.1 9.9L24 12l-9.9 2.1L12 24l-2.1-9.9L0 12l9.9-2.1z" fill="currentColor" />
-  </svg>
-);
-
-const Truck = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d="M3 6.5h10v10H3z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-    <path d="M13 10h4l3.5 3.5v3H13z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-    <circle cx="7" cy="18.5" r="1.8" stroke="currentColor" strokeWidth="1.5" />
-    <circle cx="17" cy="18.5" r="1.8" stroke="currentColor" strokeWidth="1.5" />
   </svg>
 );
 
@@ -141,13 +131,6 @@ export function NicheShowcase() {
           <button type="button" className="vs-cta" onClick={scrollToPick}>
             Scopri i panettoni
           </button>
-          <p className="vs-promo">
-            <Truck />
-            <span>
-              Consegna a domicilio a {DELIVERY.zone} ·{' '}
-              <strong>gratis da {DELIVERY.freeFromItems} panettoni</strong>
-            </span>
-          </p>
         </div>
 
         <div className="vs-hero__art">
@@ -313,12 +296,6 @@ export function NicheShowcase() {
                 <button type="button" className="vs-buynow" onClick={buyNow}>
                   Acquista ora · {money(unitPrice * qty)}
                 </button>
-
-                <p className="vs-detail__delivery">
-                  <Truck />
-                  Consegna a domicilio a {DELIVERY.zone} · gratis da {DELIVERY.freeFromItems}{' '}
-                  panettoni
-                </p>
 
                 <div className="vs-detail__nav">
                   <button type="button" onClick={() => step(-1)} aria-label="Panettone precedente">

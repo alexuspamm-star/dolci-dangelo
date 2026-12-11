@@ -157,8 +157,8 @@ export function Home() {
             <strong>@{state.contacts.instagram.replace('@', '')}</strong>
           </a>
           <p className="info__note">
-            Si paga al ritiro o alla consegna. Le prenotazioni si possono
-            fare fino a 30 minuti prima dell'orario scelto.
+            Si paga al ritiro in pasticceria. Le prenotazioni si possono fare
+            fino a 30 minuti prima dell'orario scelto.
           </p>
         </div>
       </section>

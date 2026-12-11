@@ -653,23 +653,6 @@ ul {
   margin-top: 4px;
 }
 
-/* richiamo alla consegna a domicilio, sempre in vista nel carrello */
-.cart-perk {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 10px 22px;
-  background: linear-gradient(90deg, var(--mint-soft), #f0fbfc);
-  border-bottom: 1px solid var(--line-soft);
-  font-size: 11px;
-  color: var(--mint-deep);
-}
-
-.cart-perk svg {
-  flex: none;
-}
-
 .icon-btn {
   display: grid;
   place-items: center;
@@ -774,112 +757,6 @@ ul {
 
 .cart-line__remove:hover {
   color: #a4442f;
-}
-
-/* scelta ritiro / consegna */
-.delivery-pick {
-  margin-bottom: 14px;
-}
-
-.delivery-pick__title {
-  margin-bottom: 8px;
-  font-size: 9.5px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-
-.delivery-pick__options {
-  display: grid;
-  gap: 8px;
-}
-
-.delivery-opt {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 9px 11px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: #fff;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
-}
-
-.delivery-opt:hover {
-  border-color: rgba(46, 195, 212, 0.55);
-}
-
-.delivery-opt.is-on {
-  border-color: var(--mint);
-  background: var(--mint-soft);
-  box-shadow: inset 0 0 0 1px var(--mint);
-}
-
-.delivery-opt__icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--cream);
-  color: var(--mint-deep);
-}
-
-.delivery-opt--home .delivery-opt__icon {
-  background: var(--mint);
-  color: #fff;
-}
-
-.delivery-opt.is-on .delivery-opt__icon {
-  background: #fff;
-  color: var(--mint-deep);
-}
-
-.delivery-opt__body {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.delivery-opt__body strong {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.delivery-opt__body em {
-  font-style: normal;
-  font-size: 10.5px;
-  line-height: 1.35;
-  color: var(--ink-soft);
-}
-
-.delivery-opt__price {
-  font-size: 11.5px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-.delivery-opt.is-on .delivery-opt__price {
-  color: var(--mint-deep);
-}
-
-.delivery-pick__hint {
-  margin-top: 8px;
-  font-size: 10.5px;
-  color: #a4632a;
-}
-
-.delivery-pick__hint.is-free {
-  color: var(--mint-deep);
 }
 
 .cart-drawer__foot {
@@ -2120,6 +1997,11 @@ ul {
   padding: 14px 16px;
 }
 
+/* Caselle in numero dispari (ritiro senza ora): l'ultima prende tutta la riga. */
+.confirm__grid > div:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .confirm__grid dt {
   font-size: 9px;
   letter-spacing: 0.18em;
@@ -2180,34 +2062,6 @@ ul {
   margin-top: 10px;
   font-size: 11px;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-
-.confirm__delivery {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  margin-bottom: 14px;
-  padding: 13px 16px;
-  border-radius: 14px;
-  background: var(--mint-soft);
-  color: var(--mint-deep);
-  font-size: 12.5px;
-  line-height: 1.45;
-  text-align: left;
-}
-
-.confirm__delivery svg {
-  flex: none;
-  margin-top: 1px;
-}
-
-.confirm__delivery strong {
-  display: block;
-  margin-bottom: 3px;
-  font-size: 9px;
-  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--ink-soft);
 }
@@ -2770,17 +2624,6 @@ ul {
   font-size: 8.5px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-soft);
-}
-
-.booking__mode.is-delivery {
-  background: var(--mint-soft);
-  color: var(--mint-deep);
-}
-
-.booking__address {
-  margin-top: 4px;
-  font-size: 11px;
   color: var(--ink-soft);
 }
 

@@ -14,7 +14,6 @@ import type {
   Closure,
   Contacts,
   DayHours,
-  Fulfillment,
   Packaging,
   Product,
   Reservation,
@@ -23,7 +22,6 @@ import type {
 } from '../types';
 import { seedProducts } from '../data/products';
 import { cartLineId, priceWithPackaging, seedPackaging } from '../data/packaging';
-import { deliveryFeeFor, panettoniIn } from '../data/delivery';
 import { todayISO } from '../utils';
 import { defaultHours } from '../components/Reviews';
 import { notifyReservation } from '../notifications';
@@ -66,7 +64,6 @@ const seedReviews: Review[] = [
 const initialState: ShopState = {
   products: seedProducts,
   packaging: seedPackaging,
-  fulfillment: 'pickup',
   panettoniSeeded: true,
   cart: [],
   reservations: [],
@@ -135,7 +132,6 @@ const loadState = (): ShopState => {
       packaging,
       cart,
       panettoniSeeded: true,
-      fulfillment: parsed.fulfillment === 'delivery' ? 'delivery' : 'pickup',
       hours: { ...defaultHours, ...(parsed.hours ?? {}) },
       contacts: { ...initialState.contacts, ...(parsed.contacts ?? {}) },
       account: { ...defaultAccount, ...(parsed.account ?? {}) },
@@ -170,12 +166,6 @@ interface ShopContextValue {
   storageError: string;
   cartCount: number;
   cartTotal: number;
-  /** Pezzi della vetrina (i panettoni): contano per la consegna gratuita. */
-  panettoneCount: number;
-  deliveryFee: number;
-  orderTotal: number;
-  fulfillment: Fulfillment;
-  setFulfillment: (fulfillment: Fulfillment) => void;
   cartOpen: boolean;
   setCartOpen: (open: boolean) => void;
   productById: (id: string) => Product | undefined;
@@ -194,10 +184,6 @@ interface ShopContextValue {
     phone: string;
     email?: string;
     date: string;
-    time?: string;
-    fulfillment: Fulfillment;
-    address?: string;
-    notes?: string;
   }) => Reservation | null;
   toggleCollected: (id: string) => void;
   deleteReservation: (id: string) => void;
@@ -417,10 +403,6 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       phone: string;
       email?: string;
       date: string;
-      time?: string;
-      fulfillment: Fulfillment;
-      address?: string;
-      notes?: string;
     }) => {
       if (cartLines.length === 0) return null;
       const items = cartLines.map(({ product, qty, packagingId, unitPrice }) => ({
@@ -434,7 +416,6 @@ export function ShopProvider({ children }: { children: ReactNode }) {
             : undefined,
       }));
       const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-      const deliveryFee = deliveryFeeFor(cartLines, input.fulfillment);
       const reservation: Reservation = {
         id: makeId(),
         code: makeCode(),
@@ -442,13 +423,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         phone: input.phone.trim(),
         email: input.email?.trim() ?? '',
         date: input.date,
-        time: input.time ?? '',
+        time: '',
         items,
-        fulfillment: input.fulfillment,
-        address: input.address?.trim() ?? '',
-        notes: input.notes?.trim() ?? '',
-        deliveryFee,
-        total: subtotal + deliveryFee,
+        notes: '',
+        total: subtotal,
         createdAt: new Date().toISOString(),
         collected: false,
       };
@@ -525,13 +503,6 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const cartCount = cartLines.reduce((sum, line) => sum + line.qty, 0);
   const cartTotal = cartLines.reduce((sum, line) => sum + line.qty * line.unitPrice, 0);
-  const panettoneCount = panettoniIn(cartLines);
-  const deliveryFee = deliveryFeeFor(cartLines, state.fulfillment);
-  const orderTotal = cartTotal + deliveryFee;
-
-  const setFulfillment = useCallback((fulfillment: Fulfillment) => {
-    setState((prev) => ({ ...prev, fulfillment }));
-  }, []);
 
   const value: ShopContextValue = {
     state,
@@ -539,11 +510,6 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     storageError,
     cartCount,
     cartTotal,
-    panettoneCount,
-    deliveryFee,
-    orderTotal,
-    fulfillment: state.fulfillment,
-    setFulfillment,
     cartOpen,
     setCartOpen,
     productById,

@@ -22,8 +22,6 @@ export function Success() {
     );
   }
 
-  const delivery = reservation.fulfillment === 'delivery';
-
   const addToCalendar = () => {
     const content = buildCalendarFile(reservation, "Dolci D'Angelo", state.contacts.address);
     downloadCalendarFile(content, `prenotazione-${reservation.code}.ics`);
@@ -44,13 +42,9 @@ export function Success() {
           </svg>
         </span>
         <p className="kicker">Prenotazione confermata</p>
-        <h1>{delivery ? 'Consegna prenotata' : 'Ci vediamo in pasticceria'}</h1>
+        <h1>Ci vediamo in pasticceria</h1>
         <p className="confirm__lede">
-          {delivery
-            ? `Grazie ${reservation.name.split(' ')[0]}! Consegniamo ${longDate(
-                reservation.date,
-              )} alle ${reservation.time}${reservation.address ? ` in ${reservation.address}` : ''}.`
-            : `Grazie ${reservation.name.split(' ')[0]}! Il tuo ordine è stato messo da parte. Passa a ritirarlo all'orario indicato e mostra il codice in cassa.`}
+          {`Grazie ${reservation.name.split(' ')[0]}! Il tuo ordine è stato messo da parte. Passa a ritirarlo ${longDate(reservation.date)} negli orari di apertura e mostra il codice in cassa.`}
         </p>
 
         <div className="confirm__code">
@@ -60,7 +54,7 @@ export function Success() {
 
         <dl className="confirm__grid">
           <div>
-            <dt>{delivery ? 'Consegna' : 'Ritiro'}</dt>
+            <dt>Ritiro</dt>
             <dd>{longDate(reservation.date)}</dd>
           </div>
           {reservation.time && (
@@ -79,31 +73,8 @@ export function Success() {
           </div>
         </dl>
 
-        {delivery && reservation.address && (
-          <p className="confirm__delivery">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M3 6.5h10v10H3z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-              <path
-                d="M13 10h4l3.5 3.5v3H13z"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinejoin="round"
-              />
-              <circle cx="7" cy="18.5" r="1.8" stroke="currentColor" strokeWidth="1.5" />
-              <circle cx="17" cy="18.5" r="1.8" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-            <span>
-              <strong>Consegna a</strong>
-              {reservation.address}
-              {reservation.notes ? ` · ${reservation.notes}` : ''}
-            </span>
-          </p>
-        )}
-
         <p className="confirm__payment">
-          {delivery
-            ? `Pagamento alla consegna · ${money(reservation.total)}`
-            : `Pagamento al ritiro in pasticceria · ${money(reservation.total)}`}
+          {`Pagamento al ritiro in pasticceria · ${money(reservation.total)}`}
         </p>
 
         <ul className="confirm__items">
