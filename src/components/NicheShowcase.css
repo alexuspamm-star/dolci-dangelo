@@ -617,15 +617,18 @@
 }
 
 .vs-buynow {
+  --vs-green: #103a32;
+  --vs-gold: #b9975b;
+  width: 100%;
   margin-top: 10px;
   padding: 12px 18px;
   border: 1px solid var(--vs-gold);
   border-radius: 999px;
-  background: transparent;
+  background: var(--vs-gold);
   color: var(--vs-green);
   font-family: var(--serif);
-  font-style: italic;
   font-size: 15px;
+  font-weight: 700;
   line-height: 1.2;
   cursor: pointer;
   transition: background 200ms ease, border-color 200ms ease, color 200ms ease;

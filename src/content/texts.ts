@@ -91,7 +91,7 @@ export const TEXT_FIELDS: TextField[] = [
     key: 'vetrina.card',
     group: 'Vetrina di Natale',
     label: 'Scritta su ogni panettone',
-    value: 'Scopri e acquista',
+    value: 'Scopri e ordina',
   },
 
   /* --------------------------------------------------------- banco e frigo */

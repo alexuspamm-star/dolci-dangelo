@@ -15,7 +15,7 @@ import {
 } from '../utils';
 
 export function Checkout() {
-  const { state, createReservation } = useShop();
+  const { state, createReservation, removeFromCart, setQty } = useShop();
   const t = useText();
   const lines = useCartLines();
   const navigate = useNavigate();
@@ -323,7 +323,25 @@ export function Checkout() {
                       </span>
                     )}
                   </span>
-                  <strong>{money(unitPrice * qty)}</strong>
+                  <div className="summary__line-actions">
+                    <strong>{money(unitPrice * qty)}</strong>
+                    <button
+                      type="button"
+                      className="summary__add"
+                      aria-label={`Aggiungi 1 pezzo: ${product.name}${pack ? `, ${pack}` : ''}`}
+                      onClick={() => setQty(id, qty + 1)}
+                    >
+                      +1 pz
+                    </button>
+                    <button
+                      type="button"
+                      className="cart-line__remove"
+                      aria-label={`Rimuovi ${product.name}${pack ? `, ${pack}` : ''} dal carrello`}
+                      onClick={() => removeFromCart(id)}
+                    >
+                      Rimuovi
+                    </button>
+                  </div>
                 </li>
               );
             })}

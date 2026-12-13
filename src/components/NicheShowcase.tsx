@@ -158,7 +158,7 @@ export function NicheShowcase() {
                   triggers.current.set(item.id, el);
                 }}
                 onClick={() => setOpenId(item.id)}
-                aria-label={`${item.name}, ${money(item.price)}. Scopri e acquista`}
+                aria-label={`${item.name}, ${money(item.price)}. ${t('vetrina.card')}`}
               >
                 <span className="vs-card__figure">
                   <img src={item.image} alt="" loading="lazy" decoding="async" />
@@ -288,14 +288,14 @@ export function NicheShowcase() {
                   >
                     {added
                       ? qty > 1
-                        ? 'Aggiunti al carrello'
-                        : 'Aggiunto al carrello'
-                      : 'Aggiungi al carrello'}
+                        ? "Aggiunti all'Ordine"
+                        : "Aggiunto all'Ordine"
+                      : "Aggiungi all'Ordine"}
                   </button>
                 </div>
 
                 <button type="button" className="vs-buynow" onClick={buyNow}>
-                  Acquista ora · {money(unitPrice * qty)}
+                  Ordina ora e ritira in pasticceria · {money(unitPrice * qty)}
                 </button>
 
                 <div className="vs-detail__nav">
