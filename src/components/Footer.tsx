@@ -1,0 +1,61 @@
+import { Link } from 'react-router-dom';
+import { useShop, useText } from '../store/ShopContext';
+import { hoursSummary } from '../utils';
+
+export function Footer() {
+  const { state } = useShop();
+  const t = useText();
+  const days = hoursSummary(state.hours);
+
+  return (
+    <footer className="footer">
+      <div className="footer__inner">
+        <div className="footer__brand">
+          <img src="/images/logo-wordmark.png" alt="Dolci D'Angelo" className="footer__logo" />
+          <p>{t('footer.text')}</p>
+        </div>
+
+        <div className="footer__col">
+          <h3>{t('footer.nav')}</h3>
+          <Link to="/">La vetrina di Natale</Link>
+          <Link to="/pasticceria">La pasticceria</Link>
+          <Link to="/checkout">Il tuo carrello</Link>
+        </div>
+
+        <div className="footer__col footer__col--hours">
+          <h3>{t('footer.hours')}</h3>
+          <ul>
+            {days.map((day) => (
+              <li key={day.day}>
+                <span>{day.label}</span>
+                <span className={day.closed ? 'is-closed' : ''}>
+                  {day.closed
+                    ? 'Chiuso'
+                    : day.windows.map((w) => `${w.from}–${w.to}`).join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="footer__col">
+          <h3>{t('footer.contacts')}</h3>
+          <a href={`tel:${state.contacts.phone.replace(/\s/g, '')}`}>{state.contacts.phone}</a>
+          <span>{state.contacts.address}</span>
+          <a
+            href={`https://instagram.com/${state.contacts.instagram.replace('@', '')}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            @{state.contacts.instagram.replace('@', '')}
+          </a>
+        </div>
+      </div>
+
+      <div className="footer__bottom">
+        <span>© {new Date().getFullYear()} Dolci D'Angelo · Sulmona (AQ)</span>
+        <span>{t('footer.bottom')}</span>
+      </div>
+    </footer>
+  );
+}
